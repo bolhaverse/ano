@@ -159,8 +159,10 @@ func (s *server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	if found {
 		p.Report = &rep
 		p.CanRedo = !sameDay(rep.Generated, s.now())
+		c := newCard(p.T, p.Lang, rep, a.Username, p.Instance, strings.TrimPrefix(s.cfg.baseURL, "https://"), s.cfg.baseURL, s.cfg.hashtag)
+		p.Card = &c
 		// %20, not +: html/template writes + as &#43; in the attribute.
-		p.ShareURL = s.cfg.instance + "/share?text=" + strings.ReplaceAll(url.QueryEscape(shareText(p.T, p.Lang, rep, s.cfg.baseURL)), "+", "%20")
+		p.ShareURL = s.cfg.instance + "/share?text=" + strings.ReplaceAll(url.QueryEscape(c.Text), "+", "%20")
 	}
 	s.render(w, http.StatusOK, "report.html", p)
 }

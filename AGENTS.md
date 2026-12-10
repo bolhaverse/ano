@@ -24,6 +24,7 @@ user are required). The database tests need PostgreSQL: see the comment at the t
 | `server.go` | routes, sign-in wiring (goweb auth, decision 0004), security headers, panic recovery, page rendering, error pages |
 | `pages.go` | the home page, the report page, POST /generate (once a day per year) and POST /forget; number, month and date formatting; the share text |
 | `report.go` | the report and its queries on the instance's PostgreSQL (read-only user, decisions 0002 and 0003); the year in São Paulo |
+| `card.go`, `assets/ano-card.js` | the share card: its data and alt text (Go), drawn on a canvas in the browser, downloaded or shared with the Web Share API |
 | `store.go` | the reports people asked for, in SQLite (`ANO_DATA/ano.db`) |
 | `app_test.go` | the pages and the flow with a fake database |
 | `db_test.go`, `testdata/mastodon.sql` | the queries on PostgreSQL as the `ano` user: totals, privacy rules, grants |
@@ -44,7 +45,7 @@ user are required). The database tests need PostgreSQL: see the comment at the t
 0. **Privacy of the report** (ano's own): only the person sees their report; featured posts
    are public or unlisted, a post with a content warning shows the warning, not the text;
    "who interacted most" leaves out blocked, muted, suspended, silenced and bot accounts, the local accounts in `ANO_IGNORE`,
-   accounts that blocked the person, direct and limited messages and undone boosts; the share text carries only the person's own numbers. Each rule has a
+   accounts that blocked the person, direct and limited messages and undone boosts; the share text and the share card (`card.go`) carry only the person's own numbers and post. Each rule has a
    check in `db_test.go` or `app_test.go`.
 
 1. **Security headers on every response**, errors and assets included: strict CSP with no

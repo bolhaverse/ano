@@ -21,6 +21,7 @@ import (
 	"syscall"
 	"time"
 	_ "time/tzdata" // the year is São Paulo's, whatever the image carries
+	"unicode"
 
 	"gitlab.gutocarvalho.net/open/gcn/goweb/auth"
 )
@@ -41,6 +42,7 @@ type config struct {
 
 	instance     string // the Mastodon instance, https://...: sign-in and the links to posts
 	baseURL      string // ano's own public URL (the OAuth callback hangs off it)
+	hashtag      string // added to the share post, without # (ANO_HASHTAG), may be empty
 	secret       string // signs the session cookies
 	clientID     string // the OAuth app on the instance (scope profile)
 	clientSecret string
@@ -79,6 +81,7 @@ func loadConfig() (config, error) {
 		dataDir:      env("ANO_DATA", "/data"),
 		instance:     strings.TrimRight(os.Getenv("ANO_INSTANCE"), "/"),
 		baseURL:      strings.TrimRight(os.Getenv("ANO_BASE_URL"), "/"),
+		hashtag:      strings.TrimPrefix(os.Getenv("ANO_HASHTAG"), "#"),
 		secret:       os.Getenv("ANO_SECRET"),
 		clientID:     os.Getenv("ANO_CLIENT_ID"),
 		clientSecret: os.Getenv("ANO_CLIENT_SECRET"),
@@ -103,6 +106,9 @@ func loadConfig() (config, error) {
 	}
 	if !strings.HasPrefix(c.instance, "https://") {
 		return c, fmt.Errorf("ANO_INSTANCE must be the instance's https URL, e.g. https://bolha.us, got %q", c.instance)
+	}
+	if strings.IndexFunc(c.hashtag, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '_' }) >= 0 {
+		return c, fmt.Errorf("ANO_HASHTAG must be letters, digits or _, e.g. MeuAnoNaBolha, got %q", c.hashtag)
 	}
 	if !strings.HasPrefix(c.baseURL, "https://") {
 		return c, fmt.Errorf("ANO_BASE_URL must be ano's public https URL, e.g. https://ano.bolha.us, got %q", c.baseURL)

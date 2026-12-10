@@ -153,6 +153,7 @@ type page struct {
 	Report   *report // nil until they ask
 	CanRedo  bool    // the stored report is from an earlier day
 	ShareURL string  // compose a post with the summary on the instance
+	Card     *card   // the share card's data, drawn in the browser (card.go, assets/ano-card.js)
 	Message  string  // a one-line notice
 	Wait     bool    // made today and deleted: the next one tomorrow
 }

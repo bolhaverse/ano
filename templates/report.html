@@ -33,10 +33,21 @@
 </div>
 {{template "post" (postArgs $ .FirstPost $.T.first_post "date")}}
 
+<div class="cat"><h2>{{$.T.card_section}}</h2><span class="rule"></span></div>
+<figure class="sharecard" id="card-box" hidden>
+  <canvas id="card" width="1200" height="675" role="img" aria-label="{{$.Card.Alt}}"></canvas>
+  <figcaption><details><summary>{{$.T.card_alt_title}}</summary><p id="card-alt">{{$.Card.Alt}}</p></details></figcaption>
+</figure>
 <div class="share">
-  <a class="btn" href="{{$.ShareURL}}" rel="noopener">{{printf $.T.share $.Instance}}</a>
+  <button class="btn" id="card-share" type="button" hidden>{{$.T.card_share}}</button>
+  <a class="btn" id="card-compose" href="{{$.ShareURL}}" rel="noopener">{{printf $.T.share $.Instance}}</a>
+  <button class="btn secondary" id="card-download" type="button" hidden>{{$.T.card_download}}</button>
+  <button class="btn secondary" id="card-copy" type="button" hidden data-done="{{$.T.card_copied}}">{{$.T.card_copy_alt}}</button>
   {{if $.CanRedo}}<form method="post" action="/generate" class="inline">{{$.CSRF}}<input type="hidden" name="y" value="{{$.Year}}"><button class="btn secondary" type="submit">{{$.T.refresh}}</button></form>{{end}}
 </div>
+<p class="note" id="card-how" hidden>{{printf $.T.card_how $.Instance}}</p>
+<script type="application/json" id="card-data">{{$.Card}}</script>
+<script src="/assets/ano-card.js?v={{$.Version}}" defer></script>
 <p class="note">{{printf $.T.generated (stamp $.Lang .Generated)}}{{if not $.CanRedo}} {{$.T.refresh_tomorrow}}{{end}}</p>
 <p class="note">{{$.T.rules}}</p>
 <form method="post" action="/forget" class="inline note">{{$.CSRF}}<button class="link" type="submit">{{$.T.forget}}</button></form>

@@ -3,6 +3,13 @@
 All notable changes to ano. Versions follow [SemVer](https://semver.org/); images are
 published as `registry.gutocarvalho.net/images/ano:<version>-<build>`.
 
+## 0.4.0 — 2026-12-10
+
+- A card to share: your year as a picture, in the page's theme, with your numbers and your most
+  liked post (never anyone else). On a phone, "Share the card" sends it to the Mastodon app; on a
+  computer, download it and attach it to the post. Its description (alt text) is written for you,
+  ready to copy. The post can carry the instance's hashtag (`ANO_HASHTAG`).
+
 ## 0.3.0 — 2026-12-10
 
 - If your account deletes old posts automatically, the post count says so, with the number

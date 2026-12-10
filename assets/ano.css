@@ -32,3 +32,8 @@ button.link{background:none;border:0;padding:0;color:var(--text-dim);text-decora
 .ask{padding:22px}
 
 .ask p:first-child{font-size:1.1rem;margin-top:0}
+.sharecard{margin:0}
+.sharecard canvas{display:block;width:100%;height:auto;border-radius:16px;border:1px solid var(--border)}
+.sharecard details{margin-top:10px;font-size:.85rem;color:var(--text-dim)}
+.sharecard summary{cursor:pointer;font-family:var(--mono);font-size:.72rem;letter-spacing:.06em;text-transform:uppercase}
+.sharecard details p{margin-top:8px;line-height:1.5}
