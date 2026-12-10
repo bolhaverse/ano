@@ -46,6 +46,10 @@ type config struct {
 	secret       string // signs the session cookies
 	clientID     string // the OAuth app on the instance (scope profile)
 	clientSecret string
+	// the second app on the instance, for posting the card (scopes profile write:media
+	// write:statuses, decision 0006); optional: without it there is no "post the card"
+	postClientID     string
+	postClientSecret string
 
 	db dbConfig // the instance's PostgreSQL, read with a read-only user (docs/database.sql)
 }
@@ -75,16 +79,18 @@ func env(key, fallback string) string {
 
 func loadConfig() (config, error) {
 	c := config{
-		listen:       env("ANO_LISTEN", ":8080"),
-		lang:         env("ANO_LANG", "en"),
-		family:       env("ANO_FAMILY", "bolha"),
-		dataDir:      env("ANO_DATA", "/data"),
-		instance:     strings.TrimRight(os.Getenv("ANO_INSTANCE"), "/"),
-		baseURL:      strings.TrimRight(os.Getenv("ANO_BASE_URL"), "/"),
-		hashtag:      strings.TrimPrefix(os.Getenv("ANO_HASHTAG"), "#"),
-		secret:       os.Getenv("ANO_SECRET"),
-		clientID:     os.Getenv("ANO_CLIENT_ID"),
-		clientSecret: os.Getenv("ANO_CLIENT_SECRET"),
+		listen:           env("ANO_LISTEN", ":8080"),
+		lang:             env("ANO_LANG", "en"),
+		family:           env("ANO_FAMILY", "bolha"),
+		dataDir:          env("ANO_DATA", "/data"),
+		instance:         strings.TrimRight(os.Getenv("ANO_INSTANCE"), "/"),
+		baseURL:          strings.TrimRight(os.Getenv("ANO_BASE_URL"), "/"),
+		hashtag:          strings.TrimPrefix(os.Getenv("ANO_HASHTAG"), "#"),
+		secret:           os.Getenv("ANO_SECRET"),
+		clientID:         os.Getenv("ANO_CLIENT_ID"),
+		clientSecret:     os.Getenv("ANO_CLIENT_SECRET"),
+		postClientID:     os.Getenv("ANO_POST_CLIENT_ID"),
+		postClientSecret: os.Getenv("ANO_POST_CLIENT_SECRET"),
 		db: dbConfig{
 			host:     env("ANO_DB_HOST", "127.0.0.1"),
 			port:     env("ANO_DB_PORT", "5432"),
@@ -118,6 +124,9 @@ func loadConfig() (config, error) {
 	}
 	if c.clientID == "" || c.clientSecret == "" {
 		return c, errors.New("ANO_CLIENT_ID and ANO_CLIENT_SECRET are required: an app on the instance with the scope profile")
+	}
+	if (c.postClientID == "") != (c.postClientSecret == "") {
+		return c, errors.New("ANO_POST_CLIENT_ID and ANO_POST_CLIENT_SECRET go together: an app on the instance with the scopes profile write:media write:statuses, or neither")
 	}
 	if c.db.password == "" {
 		return c, errors.New("ANO_DB_PASSWORD is required (the read-only user of docs/database.sql)")

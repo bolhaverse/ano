@@ -26,6 +26,7 @@ user are required). The database tests need PostgreSQL: see the comment at the t
 | `report.go` | the report and its queries on the instance's PostgreSQL (read-only user, decisions 0002 and 0003); the year in São Paulo |
 | `card.go`, `assets/ano-card.js` | the share card: its data and alt text (Go), drawn on a canvas in the browser, downloaded or shared with the Web Share API |
 | `public.go` | the public page `/@username` and its on/off switch (decision 0005) |
+| `post.go` | posting the card on the instance: its own OAuth app, a token used once and revoked (decision 0006) |
 | `store.go` | the reports people asked for, in SQLite (`ANO_DATA/ano.db`) |
 | `app_test.go` | the pages and the flow with a fake database |
 | `db_test.go`, `testdata/mastodon.sql` | the queries on PostgreSQL as the `ano` user: totals, privacy rules, grants |

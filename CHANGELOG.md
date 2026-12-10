@@ -3,6 +3,12 @@
 All notable changes to ano. Versions follow [SemVer](https://semver.org/); images are
 published as `registry.gutocarvalho.net/images/ano:<version>-<build>`.
 
+## 0.7.0 — 2026-12-10
+
+- Post the card on bolha.us: choose who sees it, authorize on bolha.us, and the card goes out
+  as a picture with its description and the text, and you land on the post. The access you
+  grant is used for that one post and revoked right after.
+
 ## 0.6.0 — 2026-12-10
 
 - A public page, if you want one: on your report, "Make it public" gives the year its own

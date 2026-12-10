@@ -25,6 +25,8 @@ type server struct {
 	mu       sync.Mutex
 	accounts map[string]cachedAccount // looked-up accounts, by lowercase username
 	building map[[2]int64]bool        // account id and year of the reports being made now
+	pending  map[string]pendingPost   // cards waiting for the instance's authorization, by OAuth state (post.go)
+	http     *http.Client             // calls to the instance when posting the card
 	auth     *auth.Auth               // nil only in tests, which set user and csrf themselves
 	now      func() time.Time
 
@@ -37,6 +39,7 @@ type server struct {
 
 func newServer(cfg config, tmpl *template.Template, src source, st *store) (*server, error) {
 	s := &server{cfg: cfg, tmpl: tmpl, src: src, st: st, now: time.Now, accounts: map[string]cachedAccount{}, building: map[[2]int64]bool{},
+		pending: map[string]pendingPost{}, http: &http.Client{Timeout: 15 * time.Second},
 		user:    func(*http.Request) (string, bool) { return "", false },
 		csrf:    func(http.ResponseWriter, *http.Request) template.HTML { return "" },
 		protect: func(h http.Handler) http.Handler { return h },
@@ -89,6 +92,8 @@ func (s *server) routes() http.Handler {
 	mux.Handle("POST /generate", s.protect(http.HandlerFunc(s.handleGenerate)))
 	mux.Handle("POST /forget", s.protect(http.HandlerFunc(s.handleForget)))
 	mux.Handle("POST /public", s.protect(http.HandlerFunc(s.handlePublic)))
+	mux.Handle("POST /card/post", s.protect(http.HandlerFunc(s.handleCardPost)))
+	mux.HandleFunc("GET /card/callback", s.handleCardCallback)
 	if s.auth != nil {
 		s.auth.Register(mux)
 	}
@@ -166,6 +171,7 @@ type page struct {
 	Public   bool    // the public page /@username: no people, no forms (decision 0005)
 	PublicOn bool    // the owner made this year's report public
 	PageURL  string  // where it is, /@username?y=year on this site
+	CanPost  bool    // posting the card to the instance is set up (post.go)
 	Message  string  // a one-line notice
 	Wait     bool    // made today and deleted: the next one tomorrow
 }

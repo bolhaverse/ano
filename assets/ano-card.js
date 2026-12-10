@@ -163,7 +163,7 @@
   draw().then(async () => {
     // the public page has only the download button
     const show = (id) => { if ($(id)) $(id).hidden = false; };
-    show('card-box'); show('card-how'); show('card-download');
+    show('card-box'); show('card-how'); show('card-download'); show('card-post');
     if (navigator.clipboard) show('card-copy');
     const probe = new File([''], 'a.png', { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [probe] })) show('card-share');
@@ -179,6 +179,32 @@
       await navigator.share({ files: [file], text: d.text });
     } catch { /* cancelled */ }
   });
+  // post the card on the instance (post.go): the server keeps it and sends us to authorize
+  const form = $('card-post');
+  if (form) {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = form.querySelector('button');
+      const msg = $('card-post-msg');
+      const label = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = form.dataset.busy;
+      try {
+        const fd = new FormData(form);
+        fd.append('image', await blob(), d.file);
+        const res = await fetch('/card/post', { method: 'POST', body: fd, credentials: 'same-origin' });
+        if (!res.ok) throw new Error(String(res.status));
+        const { go } = await res.json();
+        if (typeof go !== 'string' || !go.startsWith('https://')) throw new Error('go');
+        window.location.assign(go);
+      } catch {
+        msg.textContent = form.dataset.fail;
+        btn.disabled = false;
+        btn.textContent = label;
+      }
+    });
+  }
+
   // the theme can change while the page is open
   if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => draw().catch(() => null));
 })();

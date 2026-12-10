@@ -64,3 +64,9 @@ button.link{background:none;border:0;padding:0;color:var(--text-dim);text-decora
 .publicbox{padding:20px 22px}
 .publicbox p:first-child{margin-top:0}
 .publicbox a{overflow-wrap:anywhere}
+
+/* posting the card on the instance */
+.postcard{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center;margin-top:16px}
+.postcard label{font-family:var(--mono);font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dim)}
+.postcard select{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 10px}
+.postcard .note{flex-basis:100%;margin-top:0}

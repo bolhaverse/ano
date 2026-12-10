@@ -77,6 +77,14 @@
   <button class="btn secondary" id="card-copy" type="button" hidden data-done="{{$.T.card_copied}}">{{$.T.card_copy_alt}}</button>
   {{if $.CanRedo}}<form method="post" action="/generate" class="inline">{{$.CSRF}}<input type="hidden" name="y" value="{{$.Year}}"><button class="btn secondary" type="submit">{{$.T.refresh}}</button></form>{{end}}
 </div>
+{{if $.CanPost}}
+<form class="postcard" id="card-post" hidden data-busy="{{$.T.post_busy}}" data-fail="{{$.T.post_fail}}">{{$.CSRF}}<input type="hidden" name="y" value="{{$.Year}}">
+  <label for="card-vis">{{$.T.post_vis}}</label>
+  <select id="card-vis" name="visibility"><option value="public">{{$.T.vis_public}}</option><option value="unlisted">{{$.T.vis_unlisted}}</option><option value="private">{{$.T.vis_private}}</option></select>
+  <button class="btn" type="submit">{{printf $.T.post_btn $.Instance}}</button>
+  <p class="note" id="card-post-msg" role="status">{{printf $.T.post_note $.Instance}}</p>
+</form>
+{{end}}
 <p class="note" id="card-how" hidden>{{printf $.T.card_how $.Instance}}</p>
 <script type="application/json" id="card-data">{{$.Card}}</script>
 <script src="/assets/ano-card.js?v={{$.Version}}" defer></script>

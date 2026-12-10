@@ -106,6 +106,7 @@ you delete it. Cookies: the session, the sign-in state, CSRF and the language. N
 | `ANO_SECRET` | — | 32+ characters, signs the cookies (required) |
 | `ANO_CLIENT_ID`, `ANO_CLIENT_SECRET` | — | the app on the instance (required) |
 | `ANO_DB_HOST`, `ANO_DB_PORT`, `ANO_DB_NAME`, `ANO_DB_USER`, `ANO_DB_SSLMODE` | `127.0.0.1`, `5432`, `mastodon_production`, `ano`, `disable` | the instance's database |
+| `ANO_POST_CLIENT_ID`, `ANO_POST_CLIENT_SECRET` | — | a second app on the instance, scopes `profile write:media write:statuses`, redirect `<ANO_BASE_URL>/card/callback`: turns on "Post the card" (decision 0006) |
 | `ANO_HASHTAG` | — | hashtag added to the share post, without `#` (letters, digits, `_`) |
 | `ANO_IGNORE` | — | local usernames never shown as "interacted most", comma-separated: service accounts not marked as bots |
 | `ANO_DB_PASSWORD` | — | (required) |

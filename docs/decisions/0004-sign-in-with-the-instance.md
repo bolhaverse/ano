@@ -19,5 +19,6 @@ they are.
 
 ## Consequences
 
-- ano can never act on an account: it holds no token after sign-in.
+- ano can never act on an account: it holds no token after sign-in. (Posting the card asks
+  for a separate token, used once: decision 0006.)
 - Other instances can run ano against their own database by changing the env.

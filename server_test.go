@@ -199,6 +199,15 @@ func TestConfig(t *testing.T) {
 	if _, err := loadConfig(); err == nil {
 		t.Fatal("bad ANO_LANG accepted")
 	}
+	t.Setenv("ANO_LANG", "")
+	t.Setenv("ANO_POST_CLIENT_ID", "id")
+	if _, err := loadConfig(); err == nil {
+		t.Fatal("ANO_POST_CLIENT_ID without its secret accepted")
+	}
+	t.Setenv("ANO_POST_CLIENT_SECRET", "secret")
+	if c, err := loadConfig(); err != nil || c.postClientID != "id" {
+		t.Fatalf("post app: %+v %v", c, err)
+	}
 }
 
 // TestFamily: the look follows ANO_FAMILY (VISUAL.md): the accent and the "part of" link.

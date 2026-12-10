@@ -139,6 +139,10 @@ func (s *server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("forgot") == "1" {
 		p.Message = p.T["forgot"]
 	}
+	switch v := r.URL.Query().Get("card"); v { // back from posting the card (post.go)
+	case "cancelled", "failed", "expired", "other", "posted":
+		p.Message = p.T["post_"+v]
+	}
 	p.Years = s.years(a)
 	year, ok := pickYear(r.URL.Query().Get("y"), p.Years)
 	if !ok {
@@ -169,6 +173,7 @@ func (s *server) handleIndex(w http.ResponseWriter, r *http.Request) {
 			log.Printf("public years of %d: %v", a.ID, err)
 		}
 		p.PublicOn = slices.Contains(ys, year)
+		p.CanPost = s.canPost()
 		p.PageURL = s.cfg.baseURL + publicPath(a.Username, year)
 	}
 	s.render(w, http.StatusOK, "report.html", p)

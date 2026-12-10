@@ -78,6 +78,12 @@ func (f *fakeSource) build(_ context.Context, a account, year int, now time.Time
 // header (sign-in itself is goweb's, tested there).
 func testApp(t *testing.T, family string) (*httptest.Server, *fakeSource) {
 	t.Helper()
+	return testAppWith(t, family, nil)
+}
+
+// testAppWith: testApp with settings changed by mod.
+func testAppWith(t *testing.T, family string, mod func(*config)) (*httptest.Server, *fakeSource) {
+	t.Helper()
 	tmpl, err := parseTemplates()
 	if err != nil {
 		t.Fatal(err)
@@ -92,6 +98,9 @@ func testApp(t *testing.T, family string) (*httptest.Server, *fakeSource) {
 		"other": {ID: 43, Username: "other", Created: time.Date(2025, 5, 1, 0, 0, 0, 0, time.UTC)},
 	}}
 	cfg := config{listen: ":0", lang: "en", family: family, instance: "https://bolha.example", baseURL: "https://ano.example"}
+	if mod != nil {
+		mod(&cfg)
+	}
 	s, err := newServer(cfg, tmpl, src, st)
 	if err != nil {
 		t.Fatal(err)
