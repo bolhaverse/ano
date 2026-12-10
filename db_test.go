@@ -74,6 +74,7 @@ func TestReportFromTheDatabase(t *testing.T) {
 	pFirst, pEarly, pOld, myBoost := sid(first, 6), sid(early, 7), sid(old, 8), sid(may, 9)
 	other := sid(apr, 20)                    // someone else's post that I boosted
 	late := sid(utc("2026-04-02 02:30"), 10) // 23:30 on Apr 1 in São Paulo: the same day as p4
+	localOnly := sid(jun, 11)                // public but local-only: never featured, never a hashtag
 	fixtures := []string{
 		`TRUNCATE account_statuses_cleanup_policies, account_domain_blocks, accounts, users, statuses, status_stats, follows, favourites, mentions, blocks, mutes, statuses_tags, tags RESTART IDENTITY`,
 		`INSERT INTO accounts (id, username, domain, display_name, url, created_at, actor_type, suspended_at, private_key) VALUES
@@ -117,10 +118,11 @@ func TestReportFromTheDatabase(t *testing.T) {
 			(` + i64(sid(apr, 45)) + `, 11, '', '', '` + ts(apr) + `', 0, ` + i64(p2) + `, NULL),
 			(` + i64(sid(apr, 46)) + `, 13, '', '', '` + ts(apr) + `', 0, ` + i64(p1) + `, NULL),
 			(` + i64(sid(apr, 47)) + `, 13, '', '', '` + ts(apr) + `', 0, ` + i64(p2) + `, NULL)`,
+		`INSERT INTO statuses (id, account_id, text, created_at, visibility, local_only) VALUES (` + i64(localOnly) + `, 1, 'only for the instance', '` + ts(jun) + `', 0, true)`,
 		`INSERT INTO mentions (account_id, status_id) VALUES (1, ` + i64(sid(apr, 31)) + `), (1, ` + i64(sid(apr, 32)) + `), (1, ` + i64(sid(apr, 33)) + `), (1, ` + i64(sid(apr, 34)) + `)`,
 		`INSERT INTO status_stats (status_id, favourites_count, reblogs_count) VALUES
 			(` + i64(p1) + `, 10, 1), (` + i64(p2) + `, 2, 5), (` + i64(p3) + `, 100, 50), (` + i64(p4) + `, 0, 0),
-			(` + i64(p5) + `, 500, 500), (` + i64(pEarly) + `, 900, 900), (` + i64(pOld) + `, 1000, 1000)`,
+			(` + i64(p5) + `, 500, 500), (` + i64(localOnly) + `, 50, 50), (` + i64(pEarly) + `, 900, 900), (` + i64(pOld) + `, 1000, 1000)`,
 		`INSERT INTO favourites (account_id, status_id) SELECT a, s FROM (VALUES
 			(2, ` + i64(p1) + `), (2, ` + i64(p2) + `), (2, ` + i64(p3) + `), (5, ` + i64(p1) + `), (8, ` + i64(p1) + `),
 			(3, ` + i64(p1) + `), (3, ` + i64(p2) + `), (3, ` + i64(p3) + `), (3, ` + i64(p4) + `),
@@ -138,7 +140,7 @@ func TestReportFromTheDatabase(t *testing.T) {
 			(2, 1, '2026-03-01'), (5, 1, '2025-05-01'), (8, 1, '2026-01-01 02:00'), (1, 2, '2026-06-01'), (1, 5, '2025-06-01')`,
 		`INSERT INTO tags (id, name, display_name) VALUES (1, 'bolha', 'Bolha'), (2, 'other', NULL), (3, 'secret', NULL)`,
 		`INSERT INTO statuses_tags (status_id, tag_id) VALUES (` + i64(p1) + `, 1), (` + i64(p2) + `, 1), (` + i64(p1) + `, 2),
-			(` + i64(p3) + `, 3), (` + i64(p4) + `, 3), (` + i64(p3) + `, 3)`,
+			(` + i64(p3) + `, 3), (` + i64(p4) + `, 3), (` + i64(p3) + `, 3), (` + i64(localOnly) + `, 3), (` + i64(localOnly) + `, 3)`,
 	}
 	for _, q := range fixtures {
 		if _, err := admin.Exec(ctx, q); err != nil {
@@ -160,8 +162,8 @@ func TestReportFromTheDatabase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Posts: first, p1, p2, p3, p4, late (not the deleted one, the boost or last year's).
-	if r.Posts != 6 || r.FavsReceived != 112 || r.BoostsReceived != 56 {
+	// Posts: first, p1, p2, p3, p4, late, localOnly (not the deleted one, the boost or last year's).
+	if r.Posts != 7 || r.FavsReceived != 162 || r.BoostsReceived != 106 {
 		t.Errorf("totals: %d posts, %d favs, %d boosts", r.Posts, r.FavsReceived, r.BoostsReceived)
 	}
 	if r.AutoDelete != 14 {
@@ -170,9 +172,9 @@ func TestReportFromTheDatabase(t *testing.T) {
 	if r.NewFollowers != 1 || r.NewFollowing != 1 {
 		t.Errorf("follows: %d followers, %d following", r.NewFollowers, r.NewFollowing)
 	}
-	if r.TopFav == nil || r.TopFav.ID != p1 || r.TopFav.Text != "the most liked post" || r.TopFav.Favs != 10 ||
+	if r.TopFav == nil || !r.TopFav.Open || r.TopFav.ID != p1 || r.TopFav.Text != "the most liked post" || r.TopFav.Favs != 10 ||
 		r.TopFav.URL != "https://bolha.example/@guto/"+i64(p1) {
-		t.Errorf("top fav (followers-only, deleted and last year's posts must not win): %+v", r.TopFav)
+		t.Errorf("top fav (followers-only, local-only, deleted and last year's posts must not win): %+v", r.TopFav)
 	}
 	if r.TopBoost == nil || r.TopBoost.ID != p2 || r.TopBoost.Text != "" || r.TopBoost.Warning != "cw here" {
 		t.Errorf("top boost (a warned post shows the warning only): %+v", r.TopBoost)

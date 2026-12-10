@@ -161,17 +161,18 @@
   }
 
   draw().then(async () => {
-    $('card-box').hidden = false;
-    $('card-how').hidden = false;
-    $('card-download').hidden = false;
-    if (navigator.clipboard) $('card-copy').hidden = false;
+    // the public page has only the download button
+    const show = (id) => { if ($(id)) $(id).hidden = false; };
+    show('card-box'); show('card-how'); show('card-download');
+    if (navigator.clipboard) show('card-copy');
     const probe = new File([''], 'a.png', { type: 'image/png' });
-    if (navigator.canShare && navigator.canShare({ files: [probe] })) $('card-share').hidden = false;
+    if (navigator.canShare && navigator.canShare({ files: [probe] })) show('card-share');
   }).catch(() => null);
 
-  $('card-download').addEventListener('click', () => blob().then(download).catch(() => null));
-  $('card-copy').addEventListener('click', copyAlt);
-  $('card-share').addEventListener('click', async () => {
+  const on = (id, fn) => { if ($(id)) $(id).addEventListener('click', fn); };
+  on('card-download', () => blob().then(download).catch(() => null));
+  on('card-copy', copyAlt);
+  on('card-share', async () => {
     try {
       const file = new File([await blob()], d.file, { type: 'image/png' });
       await copyAlt(); // the description goes to the clipboard, to paste as the image's alt text

@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"runtime/debug"
+	"strings"
 	"sync"
 	"time"
 
@@ -87,12 +88,19 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /{$}", s.handleIndex)
 	mux.Handle("POST /generate", s.protect(http.HandlerFunc(s.handleGenerate)))
 	mux.Handle("POST /forget", s.protect(http.HandlerFunc(s.handleForget)))
+	mux.Handle("POST /public", s.protect(http.HandlerFunc(s.handlePublic)))
 	if s.auth != nil {
 		s.auth.Register(mux)
 	}
 	mux.HandleFunc("GET /release-notes", s.handleNotes)
 	mux.Handle("GET /release-notes.json", relnotes.JSONHandler("ano", version, releases))
+	// /@username is handled here, not as a pattern: "GET /{name}" would clash with the
+	// method-less sign-in routes and make the mux panic at start.
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if name, ok := strings.CutPrefix(r.URL.Path, "/@"); ok && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
+			s.handlePublicPage(w, r, name)
+			return
+		}
 		s.renderError(w, r, http.StatusNotFound)
 	})
 	return recoverPanics(securityHeaders(mux))
@@ -154,6 +162,10 @@ type page struct {
 	CanRedo  bool    // the stored report is from an earlier day
 	ShareURL string  // compose a post with the summary on the instance
 	Card     *card   // the share card's data, drawn in the browser (card.go, assets/ano-card.js)
+	Owner    string  // whose report it is (the username)
+	Public   bool    // the public page /@username: no people, no forms (decision 0005)
+	PublicOn bool    // the owner made this year's report public
+	PageURL  string  // where it is, /@username?y=year on this site
 	Message  string  // a one-line notice
 	Wait     bool    // made today and deleted: the next one tomorrow
 }

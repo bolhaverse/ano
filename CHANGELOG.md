@@ -3,6 +3,14 @@
 All notable changes to ano. Versions follow [SemVer](https://semver.org/); images are
 published as `registry.gutocarvalho.net/images/ano:<version>-<build>`.
 
+## 0.6.0 — 2026-12-10
+
+- A public page, if you want one: on your report, "Make it public" gives the year its own
+  address, ano.bolha.us/@you, that anyone can open. It shows your numbers, your public or
+  unlisted featured posts, your hashtags, your busiest month and day and the card; never who
+  interacted with you. "Keep it to myself" takes it down at once.
+- Local-only posts are no longer featured, nor counted in your hashtags.
+
 ## 0.5.0 — 2026-12-10
 
 - Your busiest day: the date you posted most, and how many posts. On the page and on the card.

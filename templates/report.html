@@ -1,10 +1,10 @@
 {{template "head" .}}
 <section class="hero">
-  <p class="kicker">{{printf .T.report_kicker .Year .User}}</p>
-  <h1>{{.T.report_a}} <em>{{.T.report_b}}</em>.</h1>
-  <p class="lede">{{.T.report_lede}}</p>
+  <p class="kicker">{{printf .T.report_kicker .Year .Owner}}</p>
+  <h1>{{if .Public}}{{printf .T.public_a .Owner}}{{else}}{{.T.report_a}}{{end}} <em>{{.T.report_b}}</em>.</h1>
+  <p class="lede">{{if .Public}}{{.T.public_lede}}{{else}}{{.T.report_lede}}{{end}}</p>
   {{if .Message}}<p class="stamp"><i></i>{{.Message}}</p>{{end}}
-  {{if gt (len .Years) 1}}<nav class="wins" aria-label="{{.T.years}}">{{range .Years}}<a href="/?y={{.}}"{{if eq . $.Year}} aria-current="page"{{end}}>{{.}}</a>{{end}}</nav>{{end}}
+  {{if gt (len .Years) 1}}<nav class="wins" aria-label="{{.T.years}}">{{range .Years}}<a href="{{if $.Public}}/@{{$.Owner}}{{else}}/{{end}}?y={{.}}"{{if eq . $.Year}} aria-current="page"{{end}}>{{.}}</a>{{end}}</nav>{{end}}
 </section>
 {{with .Report}}
 <div class="tiles">
@@ -14,12 +14,15 @@
   <div class="tile"><span class="lab">{{$.T.t_favs}}</span><span class="val">{{num $.Lang .FavsReceived}}</span><span class="sub">{{printf $.T.t_favs_sub (num $.Lang .BoostsReceived)}}</span></div>
 </div>
 
+{{if or (not $.Public) .TopFav .TopBoost}}
 <div class="cat"><h2>{{$.T.posts_title}}</h2><span class="rule"></span></div>
 <div class="grid2">
-  {{template "post" (postArgs $ .TopFav $.T.top_fav "favs")}}
-  {{template "post" (postArgs $ .TopBoost $.T.top_boost "boosts")}}
+  {{if or (not $.Public) .TopFav}}{{template "post" (postArgs $ .TopFav $.T.top_fav "favs")}}{{end}}
+  {{if or (not $.Public) .TopBoost}}{{template "post" (postArgs $ .TopBoost $.T.top_boost "boosts")}}{{end}}
 </div>
+{{end}}
 
+{{if not $.Public}}
 <div class="cat"><h2>{{$.T.people_title}}</h2><span class="rule"></span></div>
 <div class="grid2">
   {{template "person" (personArgs $ .TopLocal (printf $.T.top_local $.Instance) "local")}}
@@ -34,6 +37,7 @@
       <b class="n">{{num $.Lang $p.Mentions}}</b><meter class="bar" min="0" max="{{$top}}" value="{{$p.Mentions}}"></meter></li>{{end}}
   </ol>
 </section>
+{{end}}
 {{end}}
 
 <div class="cat"><h2>{{$.T.more_title}}</h2><span class="rule"></span></div>
@@ -50,13 +54,22 @@
   </ol>
 </section>
 {{end}}
-{{template "post" (postArgs $ .FirstPost $.T.first_post "date")}}
+{{if or (not $.Public) .FirstPost}}{{template "post" (postArgs $ .FirstPost $.T.first_post "date")}}{{end}}
 
 <div class="cat"><h2>{{$.T.card_section}}</h2><span class="rule"></span></div>
 <figure class="sharecard" id="card-box" hidden>
   <canvas id="card" width="1200" height="675" role="img" aria-label="{{$.Card.Alt}}"></canvas>
   <figcaption><details><summary>{{$.T.card_alt_title}}</summary><p id="card-alt">{{$.Card.Alt}}</p></details></figcaption>
 </figure>
+{{if $.Public}}
+<div class="share">
+  <button class="btn secondary" id="card-download" type="button" hidden>{{$.T.card_download}}</button>
+</div>
+<script type="application/json" id="card-data">{{$.Card}}</script>
+<script src="/assets/ano-card.js?v={{$.Version}}" defer></script>
+<p class="note">{{printf $.T.generated (stamp $.Lang .Generated)}}</p>
+<p class="note">{{printf $.T.public_note $.Instance}}</p>
+{{else}}
 <div class="share">
   <button class="btn" id="card-share" type="button" hidden>{{$.T.card_share}}</button>
   <a class="btn" id="card-compose" href="{{$.ShareURL}}" rel="noopener">{{printf $.T.share $.Instance}}</a>
@@ -67,9 +80,23 @@
 <p class="note" id="card-how" hidden>{{printf $.T.card_how $.Instance}}</p>
 <script type="application/json" id="card-data">{{$.Card}}</script>
 <script src="/assets/ano-card.js?v={{$.Version}}" defer></script>
+
+<div class="cat"><h2>{{$.T.public_title}}</h2><span class="rule"></span></div>
+<div class="card publicbox">
+  {{if $.PublicOn}}
+  <p>{{$.T.public_on}} <a href="{{$.PageURL}}">{{$.PageURL}}</a></p>
+  <form method="post" action="/public" class="inline">{{$.CSRF}}<input type="hidden" name="y" value="{{$.Year}}"><input type="hidden" name="on" value="0"><button class="btn secondary" type="submit">{{$.T.public_off_btn}}</button></form>
+  {{else}}
+  <p>{{printf $.T.public_off $.Year}}</p>
+  <form method="post" action="/public" class="inline">{{$.CSRF}}<input type="hidden" name="y" value="{{$.Year}}"><input type="hidden" name="on" value="1"><button class="btn" type="submit">{{$.T.public_on_btn}}</button></form>
+  {{end}}
+  <p class="note">{{$.T.public_what}}</p>
+</div>
+
 <p class="note">{{printf $.T.generated (stamp $.Lang .Generated)}}{{if not $.CanRedo}} {{$.T.refresh_tomorrow}}{{end}}</p>
 <p class="note">{{$.T.rules}}</p>
 <form method="post" action="/forget" class="inline note">{{$.CSRF}}<button class="link" type="submit">{{$.T.forget}}</button></form>
+{{end}}
 {{else}}
 <div class="card ask">
   <p>{{printf .T.ask .Year}}</p>

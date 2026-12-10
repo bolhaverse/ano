@@ -70,6 +70,9 @@ type post struct {
 	Favs    int64     `json:"favs"`
 	Boosts  int64     `json:"boosts"`
 	Date    time.Time `json:"date"`
+	// Open: chosen by a report that leaves local-only posts out, so it may go on the public
+	// page. Reports made before that don't have it, and their posts stay off that page.
+	Open bool `json:"open,omitempty"`
 }
 
 type person struct {
@@ -180,8 +183,10 @@ func yearBounds(year int) (loID, hiID int64, lo, hi string) {
 // The person's own posts of the year: not boosts, not deleted.
 const ownPosts = `s.account_id = $1 AND s.id >= $2 AND s.id < $3 AND s.reblog_of_id IS NULL AND s.deleted_at IS NULL`
 
-// A post that may stand for the year: public or unlisted (never followers-only or direct).
-const showable = ` AND s.visibility IN (0, 1)`
+// A post that may stand for the year: public or unlisted (never followers-only or direct),
+// and not local-only (the bolha.us build has local_only; read through to_jsonb so ano
+// still runs on an instance without that column).
+const showable = ` AND s.visibility IN (0, 1) AND NOT COALESCE((to_jsonb(s)->>'local_only')::boolean, false)`
 
 // Who may appear as "interacted most": not the person, not someone they blocked or muted
 // or whose domain they blocked, not someone who blocked them, not a suspended or silenced
@@ -320,7 +325,7 @@ func (s *pgSource) scanPost(a account, row pgx.Row) (*post, error) {
 	} else if err != nil {
 		return nil, err
 	}
-	p.Date = p.Date.UTC()
+	p.Date, p.Open = p.Date.UTC(), true
 	p.URL = fmt.Sprintf("%s/@%s/%d", s.inst, a.Username, p.ID)
 	if p.Warning == "" {
 		p.Text = excerpt(text, textChars)

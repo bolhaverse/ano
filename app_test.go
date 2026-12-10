@@ -63,7 +63,7 @@ func (f *fakeSource) build(_ context.Context, a account, year int, now time.Time
 		autoDelete = 14
 	}
 	return report{Year: year, Generated: now, AutoDelete: autoDelete, Posts: 731, FavsReceived: 4912, BoostsReceived: 195, NewFollowers: 715, NewFollowing: 280,
-		TopFav:    &post{ID: 1, URL: "https://bolha.example/@" + a.Username + "/1", Text: "<b>hello</b> world", Favs: 312, Boosts: 141, Date: now},
+		TopFav:    &post{ID: 1, URL: "https://bolha.example/@" + a.Username + "/1", Text: "<b>hello</b> world", Favs: 312, Boosts: 141, Date: now, Open: true},
 		TopBoost:  &post{ID: 2, URL: "https://bolha.example/@" + a.Username + "/2", Warning: "spoiler here", Favs: 10, Boosts: 208, Date: now},
 		TopLocal:  &person{Acct: "maria", Name: "Maria Secret", URL: "https://bolha.example/@maria", Favs: 94, Boosts: 31, Mentions: 48},
 		TopRemote: &person{Acct: "joao@else.example", Name: "João", URL: "https://else.example/@joao", Favs: 61},

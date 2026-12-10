@@ -59,3 +59,8 @@ button.link{background:none;border:0;padding:0;color:var(--text-dim);text-decora
 .ranks .bar::-moz-meter-bar{background:var(--accent);border-radius:2px}
 .ranks .tags li{grid-template-columns:minmax(0,1fr) auto}
 .ranks .tag{overflow-wrap:anywhere}
+
+/* the public page box on the owner's report */
+.publicbox{padding:20px 22px}
+.publicbox p:first-child{margin-top:0}
+.publicbox a{overflow-wrap:anywhere}

@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -144,7 +145,7 @@ func (s *server) handleIndex(w http.ResponseWriter, r *http.Request) {
 		s.renderError(w, r, http.StatusNotFound)
 		return
 	}
-	p.Year = year
+	p.Year, p.Owner = year, a.Username
 	rep, found, err := s.st.get(a.ID, year)
 	if err != nil {
 		log.Printf("reading report %d/%d: %v", a.ID, year, err)
@@ -163,6 +164,12 @@ func (s *server) handleIndex(w http.ResponseWriter, r *http.Request) {
 		p.Card = &c
 		// %20, not +: html/template writes + as &#43; in the attribute.
 		p.ShareURL = s.cfg.instance + "/share?text=" + strings.ReplaceAll(url.QueryEscape(c.Text), "+", "%20")
+		ys, err := s.st.publicYears(a.ID)
+		if err != nil {
+			log.Printf("public years of %d: %v", a.ID, err)
+		}
+		p.PublicOn = slices.Contains(ys, year)
+		p.PageURL = s.cfg.baseURL + publicPath(a.Username, year)
 	}
 	s.render(w, http.StatusOK, "report.html", p)
 }
