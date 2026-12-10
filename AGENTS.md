@@ -43,8 +43,8 @@ user are required). The database tests need PostgreSQL: see the comment at the t
 
 0. **Privacy of the report** (ano's own): only the person sees their report; featured posts
    are public or unlisted, a post with a content warning shows the warning, not the text;
-   "who interacted most" leaves out blocked, muted, suspended, silenced and bot accounts and
-   direct messages; the share text carries only the person's own numbers. Each rule has a
+   "who interacted most" leaves out blocked, muted, suspended, silenced and bot accounts,
+   accounts that blocked the person, direct and limited messages and undone boosts; the share text carries only the person's own numbers. Each rule has a
    check in `db_test.go` or `app_test.go`.
 
 1. **Security headers on every response**, errors and assets included: strict CSP with no

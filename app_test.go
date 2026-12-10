@@ -41,7 +41,9 @@ func (f *fakeSource) account(_ context.Context, name string) (account, error) {
 	f.mu.Lock()
 	f.lookups++
 	f.mu.Unlock()
+	f.mu.Lock()
 	a, ok := f.accounts[strings.ToLower(name)]
+	f.mu.Unlock()
 	if !ok {
 		return a, errNoAccount
 	}
@@ -267,6 +269,22 @@ func TestAccountLookupIsRemembered(t *testing.T) {
 	}
 	if src.lookups != 1 {
 		t.Fatalf("%d lookups for three views", src.lookups)
+	}
+}
+
+// An account suspended after signing in can't make a report: /generate asks the database
+// again instead of trusting the remembered answer.
+func TestSuspendedCantGenerate(t *testing.T) {
+	ts, src := testApp(t, "bolha")
+	get(t, ts.URL+"/", "X-Test-User", "guto")
+	src.mu.Lock()
+	delete(src.accounts, "guto")
+	src.mu.Unlock()
+	if r := post_(t, ts.URL+"/generate", url.Values{"y": {"2026"}}, "X-Test-User", "guto"); r.StatusCode != http.StatusForbidden {
+		t.Fatalf("suspended account made a report: %d", r.StatusCode)
+	}
+	if src.builds != 0 {
+		t.Fatalf("%d builds", src.builds)
 	}
 }
 

@@ -70,17 +70,24 @@ type cachedAccount struct {
 }
 
 // lookup: the local account by username, from memory when recent.
-func (s *server) lookup(ctx context.Context, name string) (account, error) {
+// fresh skips the remembered answer: making a report asks the database again, so an
+// account suspended since it signed in stops there.
+func (s *server) lookup(ctx context.Context, name string, fresh bool) (account, error) {
 	key := strings.ToLower(name)
 	s.mu.Lock()
 	c, ok := s.accounts[key]
 	s.mu.Unlock()
-	if ok && s.now().Before(c.expires) {
+	if ok && !fresh && s.now().Before(c.expires) {
 		return c.a, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	a, err := s.src.account(ctx, name)
+	if errors.Is(err, errNoAccount) {
+		s.mu.Lock()
+		delete(s.accounts, key)
+		s.mu.Unlock()
+	}
 	if err != nil {
 		return a, err
 	}
@@ -95,7 +102,7 @@ func (s *server) lookup(ctx context.Context, name string) (account, error) {
 
 // signedIn: the signed-in person's account on the instance. ok false means the page was
 // already answered (not signed in, or an error).
-func (s *server) signedIn(w http.ResponseWriter, r *http.Request) (account, bool) {
+func (s *server) signedIn(w http.ResponseWriter, r *http.Request, fresh bool) (account, bool) {
 	name, ok := s.user(r)
 	if !ok {
 		return account{}, false
@@ -104,7 +111,7 @@ func (s *server) signedIn(w http.ResponseWriter, r *http.Request) (account, bool
 		s.renderError(w, r, http.StatusForbidden)
 		return account{}, false
 	}
-	a, err := s.lookup(r.Context(), name)
+	a, err := s.lookup(r.Context(), name, fresh)
 	if errors.Is(err, errNoAccount) {
 		s.renderError(w, r, http.StatusForbidden)
 		return account{}, false
@@ -123,7 +130,7 @@ func (s *server) handleIndex(w http.ResponseWriter, r *http.Request) {
 		s.render(w, http.StatusOK, "index.html", p)
 		return
 	}
-	a, ok := s.signedIn(w, r)
+	a, ok := s.signedIn(w, r, false)
 	if !ok {
 		return
 	}
@@ -170,7 +177,7 @@ func (s *server) handleGenerate(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/login?next=/", http.StatusSeeOther)
 		return
 	}
-	a, ok := s.signedIn(w, r)
+	a, ok := s.signedIn(w, r, true)
 	if !ok {
 		return
 	}
@@ -239,7 +246,7 @@ func (s *server) handleForget(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
-	a, ok := s.signedIn(w, r)
+	a, ok := s.signedIn(w, r, false)
 	if !ok {
 		return
 	}

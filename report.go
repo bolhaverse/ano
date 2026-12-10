@@ -168,10 +168,12 @@ const ownPosts = `s.account_id = $1 AND s.id >= $2 AND s.id < $3 AND s.reblog_of
 const showable = ` AND s.visibility IN (0, 1)`
 
 // Who may appear as "interacted most": not the person, not someone they blocked or muted
-// or whose domain they blocked, not a suspended or silenced account, not a bot.
+// or whose domain they blocked, not someone who blocked them, not a suspended or silenced
+// account, not a bot.
 const personOK = `a.id <> $1 AND a.suspended_at IS NULL AND a.silenced_at IS NULL
 	AND COALESCE(a.actor_type, 'Person') NOT IN ('Service', 'Application')
 	AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.account_id = $1 AND b.target_account_id = a.id)
+	AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.account_id = a.id AND b.target_account_id = $1)
 	AND NOT EXISTS (SELECT 1 FROM mutes m WHERE m.account_id = $1 AND m.target_account_id = a.id)
 	AND NOT EXISTS (SELECT 1 FROM account_domain_blocks d WHERE d.account_id = $1 AND d.domain = a.domain)`
 
@@ -281,19 +283,19 @@ func (s *pgSource) scanPost(a account, row pgx.Row) (*post, error) {
 }
 
 // topPeople: who interacted most with the person's posts of the year, one from the
-// instance and one from outside. Favourites and boosts of their posts (direct messages
-// left out), and the posts that mention them (replies mention them too).
+// instance and one from outside. Favourites and boosts of their posts (direct and limited
+// posts left out, undone boosts too), and the posts that mention them (replies mention them too).
 func (s *pgSource) topPeople(ctx context.Context, tx pgx.Tx, a account, loID, hiID int64) (local, remote *person, err error) {
 	rows, err := tx.Query(ctx, `WITH mine AS (
-			SELECT s.id FROM statuses s WHERE `+ownPosts+` AND s.visibility <> 3
+			SELECT s.id FROM statuses s WHERE `+ownPosts+` AND s.visibility NOT IN (3, 4)
 		), i AS (
 			SELECT f.account_id, 1 AS fav, 0 AS boost, 0 AS mention FROM favourites f JOIN mine ON mine.id = f.status_id
 			UNION ALL
-			SELECT s.account_id, 0, 1, 0 FROM statuses s JOIN mine ON mine.id = s.reblog_of_id
+			SELECT s.account_id, 0, 1, 0 FROM statuses s JOIN mine ON mine.id = s.reblog_of_id WHERE s.deleted_at IS NULL
 			UNION ALL
 			SELECT s.account_id, 0, 0, 1 FROM mentions mn JOIN statuses s ON s.id = mn.status_id
 				WHERE mn.account_id = $1 AND mn.status_id >= $2 AND mn.status_id < $3 AND mn.silent IS NOT TRUE
-				AND s.visibility <> 3 AND s.deleted_at IS NULL
+				AND s.visibility NOT IN (3, 4) AND s.deleted_at IS NULL
 		), totals AS (
 			SELECT i.account_id, sum(fav) AS favs, sum(boost) AS boosts, sum(mention) AS mentions,
 				sum(fav)*`+fmt.Sprint(weightFav)+` + sum(boost)*`+fmt.Sprint(weightBoost)+` + sum(mention)*`+fmt.Sprint(weightMention)+` AS points
