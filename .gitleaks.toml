@@ -2,5 +2,6 @@
 useDefault = true
 
 [allowlist]
-description = "Test fixtures"
+description = "Test fixtures: Go tests, and the throwaway password of the CI test database user (.gitlab-ci.yml)"
 paths = ['''.*_test\.go$''']
+regexes = ['''ANO_TEST_APP_PASSWORD: ano-test''', '''password="'ano-test'"''']
