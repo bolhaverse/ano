@@ -40,6 +40,7 @@ func testDB(t *testing.T) (admin *pgx.Conn, src *pgSource) {
 	t.Cleanup(func() { admin.Close(ctx) })
 	app := c
 	app.user, app.password = "ano", os.Getenv("ANO_TEST_APP_PASSWORD")
+	app.ignore = usernames("@Monitor, other")
 	if app.password == "" {
 		t.Fatal("ANO_TEST_APP_PASSWORD not set: the queries must run as the user of docs/database.sql")
 	}
@@ -85,7 +86,8 @@ func TestReportFromTheDatabase(t *testing.T) {
 			(8, 'ana', 'far.example', 'Ana', 'javascript:alert(1)', '2022-11-01', 'Person', NULL, NULL),
 			(10, 'spam', 'spam.example', '', 'https://spam.example/@spam', '2022-11-01', 'Person', NULL, NULL),
 			(11, 'blocker', NULL, '', NULL, '2022-11-01', 'Person', NULL, NULL),
-			(12, 'undo', 'undo.example', '', 'https://undo.example/@undo', '2022-11-01', 'Person', NULL, NULL)`,
+			(12, 'undo', 'undo.example', '', 'https://undo.example/@undo', '2022-11-01', 'Person', NULL, NULL),
+			(13, 'monitor', NULL, '', NULL, '2022-11-01', 'Person', NULL, NULL)`,
 		`INSERT INTO accounts (id, username, domain, created_at, silenced_at) VALUES (9, 'quiet', NULL, '2022-11-01', '2026-02-01')`,
 		`INSERT INTO account_domain_blocks (account_id, domain) VALUES (1, 'spam.example')`,
 		`INSERT INTO statuses (id, account_id, text, spoiler_text, created_at, visibility, reblog_of_id, deleted_at) VALUES
@@ -109,7 +111,9 @@ func TestReportFromTheDatabase(t *testing.T) {
 			(` + i64(sid(apr, 42)) + `, 12, '', '', '` + ts(apr) + `', 0, ` + i64(pFirst) + `, '2026-04-02'),
 			(` + i64(sid(apr, 43)) + `, 12, '', '', '` + ts(apr) + `', 0, ` + i64(p1) + `, '2026-04-03'),
 			(` + i64(sid(apr, 44)) + `, 11, '', '', '` + ts(apr) + `', 0, ` + i64(p1) + `, NULL),
-			(` + i64(sid(apr, 45)) + `, 11, '', '', '` + ts(apr) + `', 0, ` + i64(p2) + `, NULL)`,
+			(` + i64(sid(apr, 45)) + `, 11, '', '', '` + ts(apr) + `', 0, ` + i64(p2) + `, NULL),
+			(` + i64(sid(apr, 46)) + `, 13, '', '', '` + ts(apr) + `', 0, ` + i64(p1) + `, NULL),
+			(` + i64(sid(apr, 47)) + `, 13, '', '', '` + ts(apr) + `', 0, ` + i64(p2) + `, NULL)`,
 		`INSERT INTO mentions (account_id, status_id) VALUES (1, ` + i64(sid(apr, 31)) + `), (1, ` + i64(sid(apr, 32)) + `), (1, ` + i64(sid(apr, 33)) + `), (1, ` + i64(sid(apr, 34)) + `)`,
 		`INSERT INTO status_stats (status_id, favourites_count, reblogs_count) VALUES
 			(` + i64(p1) + `, 10, 1), (` + i64(p2) + `, 2, 5), (` + i64(p3) + `, 100, 50), (` + i64(p4) + `, 0, 0),
@@ -123,6 +127,7 @@ func TestReportFromTheDatabase(t *testing.T) {
 			(9, ` + i64(p1) + `), (9, ` + i64(p2) + `), (9, ` + i64(p3) + `), (9, ` + i64(pFirst) + `),
 			(10, ` + i64(p1) + `), (10, ` + i64(p2) + `), (10, ` + i64(p3) + `), (10, ` + i64(pFirst) + `),
 			(11, ` + i64(p1) + `), (11, ` + i64(p2) + `), (11, ` + i64(p3) + `), (11, ` + i64(pFirst) + `),
+			(13, ` + i64(p1) + `), (13, ` + i64(p2) + `), (13, ` + i64(p3) + `), (13, ` + i64(pFirst) + `),
 			(2, ` + i64(pOld) + `), (2, ` + i64(pEarly) + `), (2, ` + i64(p4) + `)) v(a, s)`,
 		`INSERT INTO mutes (account_id, target_account_id) VALUES (1, 4)`,
 		`INSERT INTO blocks (account_id, target_account_id) VALUES (1, 6), (11, 1)`,
@@ -170,7 +175,7 @@ func TestReportFromTheDatabase(t *testing.T) {
 		t.Errorf("first post (the year is São Paulo's): %+v", r.FirstPost)
 	}
 	if p := r.TopLocal; p == nil || p.Acct != "maria" || p.Favs != 3 || p.Mentions != 0 || p.URL != "https://bolha.example/@maria" {
-		t.Errorf("top local (bot, muted, suspended, silenced and who blocked them out; a direct or limited message and a fav on a DM don't count): %+v", p)
+		t.Errorf("top local (bot, muted, suspended, silenced, who blocked them and ANO_IGNORE out; a direct or limited message and a fav on a DM don't count): %+v", p)
 	}
 	if p := r.TopRemote; p == nil || p.Acct != "joao@else.example" || p.Favs != 1 || p.Boosts != 1 || p.Mentions != 1 {
 		t.Errorf("top remote (blocked account, blocked domain and undone boosts out): %+v", p)

@@ -50,6 +50,18 @@ type config struct {
 
 type dbConfig struct {
 	host, port, name, user, password, sslMode string
+	// local accounts never shown as "interacted most" (ANO_IGNORE): service accounts not
+	// marked as bots, such as a monitor or the instance's announcement accounts
+	ignore []string
+}
+
+// usernames: ANO_IGNORE's comma- or space-separated list, lowercased, @ dropped.
+func usernames(v string) []string {
+	out := []string{}
+	for _, f := range strings.FieldsFunc(v, func(r rune) bool { return r == ',' || r == ' ' }) {
+		out = append(out, strings.ToLower(strings.TrimPrefix(f, "@")))
+	}
+	return out
 }
 
 func env(key, fallback string) string {
@@ -77,6 +89,7 @@ func loadConfig() (config, error) {
 			user:     env("ANO_DB_USER", "ano"),
 			password: os.Getenv("ANO_DB_PASSWORD"),
 			sslMode:  env("ANO_DB_SSLMODE", "disable"),
+			ignore:   usernames(os.Getenv("ANO_IGNORE")),
 		},
 	}
 	if c.family != "bolha" && c.family != "gcn" {

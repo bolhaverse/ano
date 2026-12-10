@@ -357,3 +357,13 @@ func TestYearBounds(t *testing.T) {
 		t.Fatalf("ids %d %d", loID, hiID)
 	}
 }
+
+func TestUsernames(t *testing.T) {
+	got := usernames(" @Kuma, status  Atualizacoes,,")
+	if strings.Join(got, "|") != "kuma|status|atualizacoes" {
+		t.Fatalf("%q", got)
+	}
+	if got := usernames(""); got == nil || len(got) != 0 {
+		t.Fatalf("empty: %#v", got)
+	}
+}

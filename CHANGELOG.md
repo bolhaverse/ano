@@ -3,6 +3,12 @@
 All notable changes to ano. Versions follow [SemVer](https://semver.org/); images are
 published as `registry.gutocarvalho.net/images/ano:<version>-<build>`.
 
+## 0.2.0 — 2026-12-10
+
+- "Interacted most" no longer shows the instance's own service accounts (a monitor, the
+  announcement accounts), even when they are not marked as bots. The instance lists them in
+  `ANO_IGNORE`. It also leaves out undone boosts, limited posts and accounts that blocked you.
+
 ## 0.1.0 — 2026-12-09
 
 - First version: your year on the instance, made when you ask for it. Sign in with your

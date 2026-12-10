@@ -114,6 +114,7 @@ type pgSource struct {
 	inst  string        // instance URL, for the links to posts and local profiles
 	sem   chan struct{} // reports being built at once
 	limit time.Duration // per query
+	skip  []string      // local usernames left out of "interacted most" (ANO_IGNORE)
 }
 
 func openSource(ctx context.Context, c dbConfig, instance string) (*pgSource, error) {
@@ -136,7 +137,11 @@ func openSource(ctx context.Context, c dbConfig, instance string) (*pgSource, er
 		return nil, fmt.Errorf("database: %w", err)
 	}
 	// One report at a time: the second connection stays free for the account lookups.
-	return &pgSource{pool: pool, inst: instance, sem: make(chan struct{}, 1), limit: 10 * time.Second}, nil
+	skip := c.ignore
+	if skip == nil {
+		skip = []string{}
+	}
+	return &pgSource{pool: pool, inst: instance, sem: make(chan struct{}, 1), limit: 10 * time.Second, skip: skip}, nil
 }
 
 func (s *pgSource) Close() { s.pool.Close() }
@@ -169,9 +174,10 @@ const showable = ` AND s.visibility IN (0, 1)`
 
 // Who may appear as "interacted most": not the person, not someone they blocked or muted
 // or whose domain they blocked, not someone who blocked them, not a suspended or silenced
-// account, not a bot.
+// account, not a bot, not a local account the instance listed in ANO_IGNORE ($4).
 const personOK = `a.id <> $1 AND a.suspended_at IS NULL AND a.silenced_at IS NULL
 	AND COALESCE(a.actor_type, 'Person') NOT IN ('Service', 'Application')
+	AND NOT (a.domain IS NULL AND lower(a.username) = ANY($4::text[]))
 	AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.account_id = $1 AND b.target_account_id = a.id)
 	AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.account_id = a.id AND b.target_account_id = $1)
 	AND NOT EXISTS (SELECT 1 FROM mutes m WHERE m.account_id = $1 AND m.target_account_id = a.id)
@@ -307,7 +313,7 @@ func (s *pgSource) topPeople(ctx context.Context, tx pgx.Tx, a account, loID, hi
 			FROM totals t JOIN accounts a ON a.id = t.account_id
 			WHERE `+personOK+`
 		)
-		SELECT * FROM ranked WHERE n = 1`, a.ID, loID, hiID)
+		SELECT * FROM ranked WHERE n = 1`, a.ID, loID, hiID, s.skip)
 	if err != nil {
 		return nil, nil, err
 	}
