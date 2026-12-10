@@ -22,6 +22,9 @@ func testDB(t *testing.T) (admin *pgx.Conn, src *pgSource) {
 	t.Helper()
 	host := os.Getenv("ANO_TEST_DB_HOST")
 	if host == "" {
+		if os.Getenv("CI") != "" {
+			t.Fatal("ANO_TEST_DB_HOST not set in CI: the database tests must run there")
+		}
 		t.Skip("ANO_TEST_DB_HOST not set")
 	}
 	c := dbConfig{host: host, port: env("ANO_TEST_DB_PORT", "5432"), name: env("ANO_TEST_DB_NAME", "ano_test"),
