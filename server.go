@@ -23,6 +23,7 @@ type server struct {
 
 	mu       sync.Mutex
 	accounts map[string]cachedAccount // looked-up accounts, by lowercase username
+	building map[[2]int64]bool        // account id and year of the reports being made now
 	auth     *auth.Auth               // nil only in tests, which set user and csrf themselves
 	now      func() time.Time
 
@@ -34,7 +35,7 @@ type server struct {
 }
 
 func newServer(cfg config, tmpl *template.Template, src source, st *store) (*server, error) {
-	s := &server{cfg: cfg, tmpl: tmpl, src: src, st: st, now: time.Now, accounts: map[string]cachedAccount{},
+	s := &server{cfg: cfg, tmpl: tmpl, src: src, st: st, now: time.Now, accounts: map[string]cachedAccount{}, building: map[[2]int64]bool{},
 		user:    func(*http.Request) (string, bool) { return "", false },
 		csrf:    func(http.ResponseWriter, *http.Request) template.HTML { return "" },
 		protect: func(h http.Handler) http.Handler { return h },

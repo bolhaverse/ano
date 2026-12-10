@@ -34,6 +34,7 @@ type fakeSource struct {
 	builds   int
 	lookups  int
 	fail     error
+	delay    time.Duration
 }
 
 func (f *fakeSource) account(_ context.Context, name string) (account, error) {
@@ -48,6 +49,7 @@ func (f *fakeSource) account(_ context.Context, name string) (account, error) {
 }
 
 func (f *fakeSource) build(_ context.Context, a account, year int, now time.Time) (report, error) {
+	time.Sleep(f.delay)
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.builds++
@@ -265,6 +267,20 @@ func TestAccountLookupIsRemembered(t *testing.T) {
 	}
 	if src.lookups != 1 {
 		t.Fatalf("%d lookups for three views", src.lookups)
+	}
+}
+
+// Several requests at once from one person make one report.
+func TestGenerateConcurrent(t *testing.T) {
+	ts, src := testApp(t, "bolha")
+	src.delay = 200 * time.Millisecond
+	var wg sync.WaitGroup
+	for range 5 {
+		wg.Go(func() { post_(t, ts.URL+"/generate", url.Values{"y": {"2026"}}, "X-Test-User", "guto") })
+	}
+	wg.Wait()
+	if src.builds != 1 {
+		t.Fatalf("%d builds for five requests at once", src.builds)
 	}
 }
 

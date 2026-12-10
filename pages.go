@@ -180,6 +180,22 @@ func (s *server) handleGenerate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	back := "/?y=" + strconv.Itoa(year)
+	// One build per account and year at a time: two clicks (or two tabs) at once must not
+	// both pass the once-a-day check below.
+	key := [2]int64{a.ID, int64(year)}
+	s.mu.Lock()
+	busy := s.building[key]
+	s.building[key] = true
+	s.mu.Unlock()
+	if busy {
+		http.Redirect(w, r, back, http.StatusSeeOther)
+		return
+	}
+	defer func() {
+		s.mu.Lock()
+		delete(s.building, key)
+		s.mu.Unlock()
+	}()
 	last, err := s.st.built(a.ID, year)
 	if err != nil {
 		log.Printf("reading report %d/%d: %v", a.ID, year, err)
