@@ -88,7 +88,11 @@ func TestPublicPage(t *testing.T) {
 }
 
 func TestPublicViewKeepsOthersOut(t *testing.T) {
-	r := publicView(report{TopLocal: &person{Acct: "a"}, TopRemote: &person{Acct: "b"}, Talkers: []person{{Acct: "c"}},
+	old := publicView(report{Hashtag: &count{"secret", 1}, Hashtags: []count{{"secret", 1}}, TopFav: &post{Open: true}})
+	if old.Hashtag != nil || old.Hashtags != nil {
+		t.Errorf("an older report's hashtags went public: %+v", old)
+	}
+	r := publicView(report{Open: true, TopLocal: &person{Acct: "a"}, TopRemote: &person{Acct: "b"}, Talkers: []person{{Acct: "c"}},
 		TopFav: &post{Open: true}, TopBoost: &post{}, FirstPost: &post{}})
 	if r.TopLocal != nil || r.TopRemote != nil || r.Talkers != nil || r.TopFav == nil || r.TopBoost != nil || r.FirstPost != nil {
 		t.Errorf("%+v", r)

@@ -109,8 +109,8 @@ func (s *server) handlePublicPage(w http.ResponseWriter, r *http.Request, name s
 	s.render(w, http.StatusOK, "report.html", p)
 }
 
-// publicView: what of a report may be public. No one else, and only posts chosen by a
-// report that knew to leave local-only posts out.
+// publicView: what of a report may be public. No one else, and only posts and hashtags
+// from a report that knew to leave local-only posts out.
 func publicView(r report) report {
 	r.TopLocal, r.TopRemote, r.Talkers = nil, nil, nil
 	open := func(p *post) *post {
@@ -120,5 +120,8 @@ func publicView(r report) report {
 		return p
 	}
 	r.TopFav, r.TopBoost, r.FirstPost = open(r.TopFav), open(r.TopBoost), open(r.FirstPost)
+	if !r.Open { // made before local-only posts were left out: their hashtags may count them
+		r.Hashtag, r.Hashtags = nil, nil
+	}
 	return r
 }

@@ -37,6 +37,9 @@ func mustZone(name string) *time.Location {
 type report struct {
 	Year      int       `json:"year"`
 	Generated time.Time `json:"generated"`
+	// Open: made by queries that leave local-only posts out of the featured posts and the
+	// hashtags. Older reports lack it, and the public page shows neither for them.
+	Open bool `json:"open,omitempty"`
 
 	Posts          int64 `json:"posts"`         // posts written in the year (boosts and deleted posts not counted)
 	FavsReceived   int64 `json:"favs_received"` // on those posts
@@ -210,7 +213,7 @@ func (s *pgSource) build(ctx context.Context, a account, year int, now time.Time
 	case <-ctx.Done():
 		return report{}, ctx.Err()
 	}
-	r := report{Year: year, Generated: now}
+	r := report{Year: year, Generated: now, Open: true}
 	r.AutoDelete = s.autoDelete(ctx, a)
 	loID, hiID, lo, hi := yearBounds(year)
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})

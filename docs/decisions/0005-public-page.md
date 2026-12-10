@@ -18,8 +18,8 @@ posts, and names the people who interacted with the person.
   never makes ano query the instance's database, except the account lookup that checks the
   account still exists and isn't suspended (remembered for an hour, as everywhere).
 - It shows the person's numbers, busiest month and day, hashtags, the card, and the featured
-  posts only when the report that chose them left local-only posts out (`post.Open`; older
-  reports show no posts there). It never shows anyone else: no "interacted most", no "who
+  posts and hashtags only when the report left local-only posts out (`report.Open`,
+  `post.Open`; older reports show neither there). It never shows anyone else: no "interacted most", no "who
   talked to you most" (`publicView`).
 - Featured posts and hashtags now leave local-only posts out on every report, so a post meant
   for the instance never becomes the face of someone's year in public.
