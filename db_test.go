@@ -72,7 +72,8 @@ func TestReportFromTheDatabase(t *testing.T) {
 	old := utc("2025-07-01 12:00")
 	p1, p2, p3, p4, p5 := sid(mar1, 1), sid(mar2, 2), sid(jun, 3), sid(apr, 4), sid(may, 5)
 	pFirst, pEarly, pOld, myBoost := sid(first, 6), sid(early, 7), sid(old, 8), sid(may, 9)
-	other := sid(apr, 20) // someone else's post that I boosted
+	other := sid(apr, 20)                    // someone else's post that I boosted
+	late := sid(utc("2026-04-02 02:30"), 10) // 23:30 on Apr 1 in São Paulo: the same day as p4
 	fixtures := []string{
 		`TRUNCATE account_statuses_cleanup_policies, account_domain_blocks, accounts, users, statuses, status_stats, follows, favourites, mentions, blocks, mutes, statuses_tags, tags RESTART IDENTITY`,
 		`INSERT INTO accounts (id, username, domain, display_name, url, created_at, actor_type, suspended_at, private_key) VALUES
@@ -98,6 +99,7 @@ func TestReportFromTheDatabase(t *testing.T) {
 			(` + i64(p4) + `, 1, 'a direct message', '', '` + ts(apr) + `', 3, NULL, NULL),
 			(` + i64(p5) + `, 1, 'deleted', '', '` + ts(may) + `', 0, NULL, '2026-05-02'),
 			(` + i64(pFirst) + `, 1, 'happy new year', '', '` + ts(first) + `', 0, NULL, NULL),
+			(` + i64(late) + `, 1, 'late at night', '', '2026-04-02 02:30', 2, NULL, NULL),
 			(` + i64(pEarly) + `, 1, 'still last year', '', '` + ts(early) + `', 0, NULL, NULL),
 			(` + i64(pOld) + `, 1, 'last year', '', '` + ts(old) + `', 0, NULL, NULL),
 			(` + i64(other) + `, 2, 'maria post', '', '` + ts(apr) + `', 0, NULL, NULL),
@@ -158,8 +160,8 @@ func TestReportFromTheDatabase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Posts: first, p1, p2, p3, p4 (not the deleted one, the boost or last year's).
-	if r.Posts != 5 || r.FavsReceived != 112 || r.BoostsReceived != 56 {
+	// Posts: first, p1, p2, p3, p4, late (not the deleted one, the boost or last year's).
+	if r.Posts != 6 || r.FavsReceived != 112 || r.BoostsReceived != 56 {
 		t.Errorf("totals: %d posts, %d favs, %d boosts", r.Posts, r.FavsReceived, r.BoostsReceived)
 	}
 	if r.AutoDelete != 14 {
@@ -189,6 +191,15 @@ func TestReportFromTheDatabase(t *testing.T) {
 	}
 	if r.BusiestMonth == nil || r.BusiestMonth.Name != "3" || r.BusiestMonth.Count != 2 {
 		t.Errorf("month: %+v", r.BusiestMonth)
+	}
+	if r.BusiestDay == nil || r.BusiestDay.Name != "2026-04-01" || r.BusiestDay.Count != 2 {
+		t.Errorf("day (São Paulo's: 23:30 on Apr 1 is not Apr 2): %+v", r.BusiestDay)
+	}
+	if len(r.Hashtags) != 2 || r.Hashtags[0] != (count{"Bolha", 2}) || r.Hashtags[1] != (count{"other", 1}) || r.Hashtag == nil || *r.Hashtag != r.Hashtags[0] {
+		t.Errorf("hashtags (only public or unlisted posts): %+v", r.Hashtags)
+	}
+	if len(r.Talkers) != 1 || r.Talkers[0].Acct != "joao@else.example" || r.Talkers[0].Mentions != 1 {
+		t.Errorf("talkers (the same people left out; direct and limited messages don't count): %+v", r.Talkers)
 	}
 
 	// A link that isn't https is dropped.

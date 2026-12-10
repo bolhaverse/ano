@@ -309,6 +309,15 @@ func day(lang string, t time.Time) string {
 	return fmt.Sprintf("%s %d", months["en"][t.Month()-1], t.Day())
 }
 
+// dayName: a BusiestDay name (2006-01-02, São Paulo) as day() writes it.
+func dayName(lang, d string) string {
+	t, err := time.ParseInLocation(time.DateOnly, d, zone)
+	if err != nil {
+		return d
+	}
+	return day(lang, t)
+}
+
 func stamp(lang string, t time.Time) string {
 	t = t.In(zone)
 	if lang == "pt" {
@@ -344,5 +353,6 @@ func personArgs(p page, x *person, label, kind string) personBlock {
 	return personBlock{p, x, label, kind}
 }
 
-var funcs = template.FuncMap{"num": num, "month": monthName, "day": day, "stamp": stamp, "initial": initial,
+var funcs = template.FuncMap{"num": num, "month": monthName, "day": day, "dayName": dayName, "stamp": stamp, "initial": initial,
+	"inc": func(i int) int { return i + 1 }, "contains": strings.Contains,
 	"postArgs": postArgs, "personArgs": personArgs}

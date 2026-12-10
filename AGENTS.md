@@ -44,7 +44,7 @@ user are required). The database tests need PostgreSQL: see the comment at the t
 
 0. **Privacy of the report** (ano's own): only the person sees their report; featured posts
    are public or unlisted, a post with a content warning shows the warning, not the text;
-   "who interacted most" leaves out blocked, muted, suspended, silenced and bot accounts, the local accounts in `ANO_IGNORE`,
+   "who interacted most" and "who talked to you most" leave out blocked, muted, suspended, silenced and bot accounts, the local accounts in `ANO_IGNORE`,
    accounts that blocked the person, direct and limited messages and undone boosts; the share text and the share card (`card.go`) carry only the person's own numbers and post. Each rule has a
    check in `db_test.go` or `app_test.go`.
 

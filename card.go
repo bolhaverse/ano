@@ -72,6 +72,11 @@ func newCard(t map[string]string, lang string, r report, user, host, site, base,
 		c.Chips = append(c.Chips, chip(t["card_month"], m))
 		alt = append(alt, fmt.Sprintf(t["alt_month"], m))
 	}
+	if r.BusiestDay != nil {
+		d, k := dayName(lang, r.BusiestDay.Name), n(r.BusiestDay.Count)
+		c.Chips = append(c.Chips, cardChip{Before: t["card_day"], Value: d, After: fmt.Sprintf(t["card_day_posts"], k)})
+		alt = append(alt, fmt.Sprintf(t["alt_day"], d, k))
+	}
 	if r.Hashtag != nil {
 		c.Chips = append(c.Chips, chip(t["card_hashtag"], "#"+r.Hashtag.Name))
 		alt = append(alt, fmt.Sprintf(t["alt_hashtag"], r.Hashtag.Name))

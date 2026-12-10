@@ -52,11 +52,14 @@ type report struct {
 	TopBoost  *post `json:"top_boost,omitempty"` // most boosted one
 	FirstPost *post `json:"first_post,omitempty"`
 
-	TopLocal  *person `json:"top_local,omitempty"`  // who interacted most, from the instance
-	TopRemote *person `json:"top_remote,omitempty"` // and from outside it
+	TopLocal  *person  `json:"top_local,omitempty"`  // who interacted most, from the instance
+	TopRemote *person  `json:"top_remote,omitempty"` // and from outside it
+	Talkers   []person `json:"talkers,omitempty"`    // who mentioned the person most, top 10
 
-	Hashtag      *count `json:"hashtag,omitempty"`       // most used, on public or unlisted posts
-	BusiestMonth *count `json:"busiest_month,omitempty"` // Name is the month number, 1–12
+	Hashtag      *count  `json:"hashtag,omitempty"`       // most used, on public or unlisted posts
+	Hashtags     []count `json:"hashtags,omitempty"`      // the top 10 of them, Hashtag first
+	BusiestMonth *count  `json:"busiest_month,omitempty"` // Name is the month number, 1–12
+	BusiestDay   *count  `json:"busiest_day,omitempty"`   // Name is the date in São Paulo, 2006-01-02
 }
 
 type post struct {
@@ -89,6 +92,9 @@ const (
 	weightBoost   = 2
 	weightMention = 3
 )
+
+// talkersShown: how many of those who mentioned the person most the page lists.
+const talkersShown = 10
 
 // textChars: how much of a post the page shows.
 const textChars = 280
@@ -228,15 +234,27 @@ func (s *pgSource) build(ctx context.Context, a account, year int, now time.Time
 		{"top fav", func() (err error) { r.TopFav, err = s.topPost(ctx, tx, a, loID, hiID, "favourites_count"); return }},
 		{"top boost", func() (err error) { r.TopBoost, err = s.topPost(ctx, tx, a, loID, hiID, "reblogs_count"); return }},
 		{"first post", func() (err error) { r.FirstPost, err = s.firstPost(ctx, tx, a, loID, hiID); return }},
-		{"people", func() (err error) { r.TopLocal, r.TopRemote, err = s.topPeople(ctx, tx, a, loID, hiID); return }},
-		{"hashtag", func() (err error) {
-			r.Hashtag, err = oneCount(tx.QueryRow(ctx, `SELECT COALESCE(NULLIF(t.display_name, ''), t.name), count(*)
+		{"people", func() (err error) {
+			r.TopLocal, r.TopRemote, r.Talkers, err = s.topPeople(ctx, tx, a, loID, hiID)
+			return
+		}},
+		{"hashtags", func() (err error) {
+			r.Hashtags, err = counts(tx.Query(ctx, `SELECT COALESCE(NULLIF(t.display_name, ''), t.name), count(*)
 				FROM statuses s JOIN statuses_tags st ON st.status_id = s.id JOIN tags t ON t.id = st.tag_id
-				WHERE `+ownPosts+showable+` GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 1`, a.ID, loID, hiID))
+				WHERE `+ownPosts+showable+` GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 10`, a.ID, loID, hiID))
+			if len(r.Hashtags) > 0 {
+				r.Hashtag = &r.Hashtags[0]
+			}
 			return
 		}},
 		{"month", func() (err error) {
 			r.BusiestMonth, err = oneCount(tx.QueryRow(ctx, `SELECT extract(month FROM (s.created_at AT TIME ZONE 'UTC') AT TIME ZONE 'America/Sao_Paulo')::int::text, count(*)
+				FROM statuses s WHERE `+ownPosts+` GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 1`, a.ID, loID, hiID))
+			return
+		}},
+		{"day", func() (err error) {
+			// the earliest of the busiest days, so the answer never changes between runs
+			r.BusiestDay, err = oneCount(tx.QueryRow(ctx, `SELECT to_char((s.created_at AT TIME ZONE 'UTC') AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD'), count(*)
 				FROM statuses s WHERE `+ownPosts+` GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 1`, a.ID, loID, hiID))
 			return
 		}},
@@ -247,6 +265,22 @@ func (s *pgSource) build(ctx context.Context, a account, year int, now time.Time
 		}
 	}
 	return r, nil
+}
+
+func counts(rows pgx.Rows, err error) ([]count, error) {
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []count
+	for rows.Next() {
+		var c count
+		if err := rows.Scan(&c.Name, &c.Count); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
 }
 
 func oneCount(row pgx.Row) (*count, error) {
@@ -313,7 +347,10 @@ func (s *pgSource) autoDelete(ctx context.Context, a account) int64 {
 // topPeople: who interacted most with the person's posts of the year, one from the
 // instance and one from outside. Favourites and boosts of their posts (direct and limited
 // posts left out, undone boosts too), and the posts that mention them (replies mention them too).
-func (s *pgSource) topPeople(ctx context.Context, tx pgx.Tx, a account, loID, hiID int64) (local, remote *person, err error) {
+//
+// talkers: from the same pass, the 10 who mentioned them most, local or not, with the same
+// people left out.
+func (s *pgSource) topPeople(ctx context.Context, tx pgx.Tx, a account, loID, hiID int64) (local, remote *person, talkers []person, err error) {
 	rows, err := tx.Query(ctx, `WITH mine AS (
 			SELECT s.id FROM statuses s WHERE `+ownPosts+` AND s.visibility NOT IN (3, 4)
 		), i AS (
@@ -331,13 +368,14 @@ func (s *pgSource) topPeople(ctx context.Context, tx pgx.Tx, a account, loID, hi
 		), ranked AS (
 			SELECT a.username, a.domain, COALESCE(a.display_name, ''), COALESCE(a.url, a.uri, ''),
 				t.favs, t.boosts, t.mentions,
-				row_number() OVER (PARTITION BY a.domain IS NULL ORDER BY t.points DESC, t.account_id) AS n
+				row_number() OVER (PARTITION BY a.domain IS NULL ORDER BY t.points DESC, t.account_id) AS n,
+				CASE WHEN t.mentions > 0 THEN row_number() OVER (ORDER BY t.mentions DESC, t.account_id) END AS m
 			FROM totals t JOIN accounts a ON a.id = t.account_id
 			WHERE `+personOK+`
 		)
-		SELECT * FROM ranked WHERE n = 1`, a.ID, loID, hiID, s.skip)
+		SELECT * FROM ranked WHERE n = 1 OR m <= `+fmt.Sprint(talkersShown)+` ORDER BY m NULLS LAST`, a.ID, loID, hiID, s.skip)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
@@ -345,24 +383,34 @@ func (s *pgSource) topPeople(ctx context.Context, tx pgx.Tx, a account, loID, hi
 		var username string
 		var domain *string
 		var n int64
-		if err := rows.Scan(&username, &domain, &p.Name, &p.URL, &p.Favs, &p.Boosts, &p.Mentions, &n); err != nil {
-			return nil, nil, err
+		var m *int64
+		if err := rows.Scan(&username, &domain, &p.Name, &p.URL, &p.Favs, &p.Boosts, &p.Mentions, &n, &m); err != nil {
+			return nil, nil, nil, err
 		}
 		if domain == nil {
 			p.Acct, p.URL = username, s.inst+"/@"+username
-			local = &p
 		} else {
 			p.Acct = username + "@" + *domain
 			if !strings.HasPrefix(p.URL, "https://") {
 				p.URL = ""
 			}
-			remote = &p
 		}
 		if p.Name == "" {
 			p.Name = username
 		}
+		if n == 1 {
+			q := p
+			if domain == nil {
+				local = &q
+			} else {
+				remote = &q
+			}
+		}
+		if m != nil && *m <= talkersShown {
+			talkers = append(talkers, p)
+		}
 	}
-	return local, remote, rows.Err()
+	return local, remote, talkers, rows.Err()
 }
 
 // excerpt: the first n characters of a post, on a word boundary, whitespace folded.

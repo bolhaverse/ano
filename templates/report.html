@@ -25,12 +25,31 @@
   {{template "person" (personArgs $ .TopLocal (printf $.T.top_local $.Instance) "local")}}
   {{template "person" (personArgs $ .TopRemote (printf $.T.top_remote $.Instance) "remote")}}
 </div>
+{{if .Talkers}}{{$top := (index .Talkers 0).Mentions}}
+<section class="card ranks" aria-labelledby="talkers-h">
+  <div class="ranks-head"><h3 id="talkers-h">{{$.T.talkers_title}}</h3><span class="unit">{{$.T.talkers_unit}}</span></div>
+  <ol>{{range $i, $p := .Talkers}}
+    <li><span class="pos{{if lt $i 3}} podium{{end}}">{{inc $i}}</span><span class="av av-sm av-{{if contains $p.Acct "@"}}remote{{else}}local{{end}}" aria-hidden="true">{{initial $p.Name}}</span>
+      <span class="who-sm"><span class="name">{{$p.Name}}</span><span class="acct">{{if $p.URL}}<a href="{{$p.URL}}" rel="noopener">@{{$p.Acct}}</a>{{else}}@{{$p.Acct}}{{end}}</span></span>
+      <b class="n">{{num $.Lang $p.Mentions}}</b><meter class="bar" min="0" max="{{$top}}" value="{{$p.Mentions}}"></meter></li>{{end}}
+  </ol>
+</section>
+{{end}}
 
 <div class="cat"><h2>{{$.T.more_title}}</h2><span class="rule"></span></div>
 <div class="tiles">
   <div class="tile"><span class="lab">{{$.T.t_hashtag}}</span>{{if .Hashtag}}<span class="val small-val">#{{.Hashtag.Name}}</span><span class="sub">{{printf $.T.t_times (num $.Lang .Hashtag.Count)}}</span>{{else}}<span class="sub">{{$.T.none}}</span>{{end}}</div>
   <div class="tile"><span class="lab">{{$.T.t_month}}</span>{{if .BusiestMonth}}<span class="val small-val">{{month $.Lang .BusiestMonth.Name}}</span><span class="sub">{{printf $.T.t_month_sub (num $.Lang .BusiestMonth.Count)}}</span>{{else}}<span class="sub">{{$.T.none}}</span>{{end}}</div>
+  <div class="tile"><span class="lab">{{$.T.t_day}}</span>{{if .BusiestDay}}<span class="val small-val">{{dayName $.Lang .BusiestDay.Name}}</span><span class="sub">{{printf $.T.t_month_sub (num $.Lang .BusiestDay.Count)}}</span>{{else}}<span class="sub">{{$.T.none}}</span>{{end}}</div>
 </div>
+{{if gt (len .Hashtags) 1}}{{$top := (index .Hashtags 0).Count}}
+<section class="card ranks" aria-labelledby="tags-h">
+  <div class="ranks-head"><h3 id="tags-h">{{$.T.hashtags_title}}</h3><span class="unit">{{$.T.hashtags_unit}}</span></div>
+  <ol class="tags">{{range .Hashtags}}
+    <li><span class="tag">#{{.Name}}</span><b class="n">{{num $.Lang .Count}}</b><meter class="bar" min="0" max="{{$top}}" value="{{.Count}}"></meter></li>{{end}}
+  </ol>
+</section>
+{{end}}
 {{template "post" (postArgs $ .FirstPost $.T.first_post "date")}}
 
 <div class="cat"><h2>{{$.T.card_section}}</h2><span class="rule"></span></div>

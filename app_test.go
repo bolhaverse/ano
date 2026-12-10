@@ -69,6 +69,8 @@ func (f *fakeSource) build(_ context.Context, a account, year int, now time.Time
 		TopRemote: &person{Acct: "joao@else.example", Name: "João", URL: "https://else.example/@joao", Favs: 61},
 		FirstPost: &post{ID: 3, URL: "https://bolha.example/@" + a.Username + "/3", Text: "Feliz ano novo, bolha!", Favs: 25, Boosts: 4, Date: now},
 		Hashtag:   &count{Name: "bolha", Count: 40}, BusiestMonth: &count{Name: "3", Count: 99},
+		BusiestDay: &count{Name: "2026-03-14", Count: 23}, Hashtags: []count{{Name: "bolha", Count: 40}, {Name: "linux", Count: 12}},
+		Talkers: []person{{Acct: "maria", Name: "Maria Secret", Mentions: 48}, {Acct: "joao@else.example", Name: "João", Mentions: 7}},
 	}, nil
 }
 

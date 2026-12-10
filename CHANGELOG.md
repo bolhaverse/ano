@@ -3,6 +3,14 @@
 All notable changes to ano. Versions follow [SemVer](https://semver.org/); images are
 published as `registry.gutocarvalho.net/images/ano:<version>-<build>`.
 
+## 0.5.0 — 2026-12-10
+
+- Your busiest day: the date you posted most, and how many posts. On the page and on the card.
+- Who talked to you most: the 10 people who mentioned you most in the year, with the same people
+  left out as before (bots, service accounts, those you blocked or muted, private messages).
+- Your hashtags: the 10 you used most on public and unlisted posts.
+- These come with reports made from now on: ask again tomorrow to see them on this year's.
+
 ## 0.4.0 — 2026-12-10
 
 - A card to share: your year as a picture, in the page's theme, with your numbers and your most
