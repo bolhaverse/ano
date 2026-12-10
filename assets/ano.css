@@ -1,0 +1,32 @@
+/* ano's own rules, beside style.css from open/gcn/ui (never edited here). */
+.actions{margin-top:24px}
+form.inline{display:inline}
+button.toggle{cursor:pointer;font-family:var(--mono);font-size:.72rem;font-weight:400;color:var(--text-dim);background:var(--surface);border:1px solid var(--border);padding:6px 12px}
+button.link{background:none;border:0;padding:0;color:var(--text-dim);text-decoration:underline;font:inherit;cursor:pointer}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.post{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px 22px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:12px;margin-top:14px}
+.grid2 .post{margin-top:0}
+.post .lab,.who .lab{font-family:var(--mono);font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent-strong)}
+.who .lab{color:var(--text-dim)}
+.post blockquote{margin:0;font-size:1.06rem;line-height:1.5;overflow-wrap:anywhere}
+.post .cw{margin:0;color:var(--text-dim);font-style:italic}
+.post .meta{display:flex;flex-wrap:wrap;gap:16px;align-items:baseline;font-family:var(--mono);font-size:.82rem;color:var(--text-dim);margin-top:auto}
+.post .meta b{color:var(--text);font-size:1.25rem;font-family:var(--sans);letter-spacing:-.02em}
+.post .meta .big b{color:var(--accent-strong);font-size:1.9rem}
+.who{display:flex;gap:16px;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:18px 20px;box-shadow:var(--shadow)}
+.av{width:64px;height:64px;border-radius:14px;flex:none;display:grid;place-items:center;font-weight:800;font-size:1.5rem}
+.av-local{background:var(--accent);color:var(--on-accent)}
+.av-remote{background:var(--info);color:var(--paper)}
+.who .name{font-size:1.2rem;font-weight:700;letter-spacing:-.02em;overflow-wrap:anywhere}
+.who .acct{font-family:var(--mono);font-size:.82rem;color:var(--text-dim);overflow-wrap:anywhere}
+.who .acct a{color:inherit}
+.who .mix{display:flex;flex-wrap:wrap;gap:12px;margin-top:6px;font-family:var(--mono);font-size:.76rem;color:var(--text-dim)}
+.who .mix b{color:var(--text)}
+.tile .sub{font-family:var(--mono);font-size:.72rem;color:var(--text-faint);margin-top:4px}
+.tile .small-val{font-size:1.5rem;overflow-wrap:anywhere}
+.empty{margin:0;color:var(--text-faint)}
+.share{display:flex;gap:10px;margin-top:26px;flex-wrap:wrap;align-items:center}
+.note{font-family:var(--mono);font-size:.72rem;color:var(--text-faint);margin-top:10px}
+.ask{padding:22px}
+
+.ask p:first-child{font-size:1.1rem;margin-top:0}

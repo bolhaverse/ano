@@ -1,0 +1,210 @@
+// ano is a year in review for the people of a Mastodon instance: their most liked and
+// most boosted posts, who started following them, whom they followed, and who interacted
+// with them most, inside and outside the instance. The person signs in with the instance,
+// asks for the report, and ano reads it from the instance's database (read-only) and
+// keeps it until they ask again on another day. See README.md.
+package main
+
+import (
+	"context"
+	"embed"
+	"errors"
+	"flag"
+	"fmt"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+	_ "time/tzdata" // the year is São Paulo's, whatever the image carries
+
+	"gitlab.gutocarvalho.net/open/gcn/goweb/auth"
+)
+
+//go:embed templates/*.html
+var templateFS embed.FS
+
+//go:embed assets
+var assetFS embed.FS
+
+// config holds every setting. All of them come from ANO_* environment variables
+// (see .env.example); nothing is read from disk.
+type config struct {
+	listen  string // address to listen on, host:port; ":8080" listens on every address
+	lang    string // language when the browser asks for neither pt nor en
+	family  string // bolha (yellow) or gcn (red): the look, see VISUAL.md
+	dataDir string // the SQLite file with the reports people asked for (ANO_DATA)
+
+	instance     string // the Mastodon instance, https://...: sign-in and the links to posts
+	baseURL      string // ano's own public URL (the OAuth callback hangs off it)
+	secret       string // signs the session cookies
+	clientID     string // the OAuth app on the instance (scope profile)
+	clientSecret string
+
+	db dbConfig // the instance's PostgreSQL, read with a read-only user (docs/database.sql)
+}
+
+type dbConfig struct {
+	host, port, name, user, password, sslMode string
+}
+
+func env(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}
+
+func loadConfig() (config, error) {
+	c := config{
+		listen:       env("ANO_LISTEN", ":8080"),
+		lang:         env("ANO_LANG", "en"),
+		family:       env("ANO_FAMILY", "bolha"),
+		dataDir:      env("ANO_DATA", "/data"),
+		instance:     strings.TrimRight(os.Getenv("ANO_INSTANCE"), "/"),
+		baseURL:      strings.TrimRight(os.Getenv("ANO_BASE_URL"), "/"),
+		secret:       os.Getenv("ANO_SECRET"),
+		clientID:     os.Getenv("ANO_CLIENT_ID"),
+		clientSecret: os.Getenv("ANO_CLIENT_SECRET"),
+		db: dbConfig{
+			host:     env("ANO_DB_HOST", "127.0.0.1"),
+			port:     env("ANO_DB_PORT", "5432"),
+			name:     env("ANO_DB_NAME", "mastodon_production"),
+			user:     env("ANO_DB_USER", "ano"),
+			password: os.Getenv("ANO_DB_PASSWORD"),
+			sslMode:  env("ANO_DB_SSLMODE", "disable"),
+		},
+	}
+	if c.family != "bolha" && c.family != "gcn" {
+		return c, fmt.Errorf("ANO_FAMILY must be bolha or gcn, got %q", c.family)
+	}
+	if _, _, err := net.SplitHostPort(c.listen); err != nil {
+		return c, fmt.Errorf("ANO_LISTEN must be host:port or :port, got %q", c.listen)
+	}
+	if _, ok := translations[c.lang]; !ok {
+		return c, fmt.Errorf("ANO_LANG must be pt or en, got %q", c.lang)
+	}
+	if !strings.HasPrefix(c.instance, "https://") {
+		return c, fmt.Errorf("ANO_INSTANCE must be the instance's https URL, e.g. https://bolha.us, got %q", c.instance)
+	}
+	if !strings.HasPrefix(c.baseURL, "https://") {
+		return c, fmt.Errorf("ANO_BASE_URL must be ano's public https URL, e.g. https://ano.bolha.us, got %q", c.baseURL)
+	}
+	if len(c.secret) < 32 {
+		return c, errors.New("ANO_SECRET must have at least 32 characters (changing it signs everyone out)")
+	}
+	if c.clientID == "" || c.clientSecret == "" {
+		return c, errors.New("ANO_CLIENT_ID and ANO_CLIENT_SECRET are required: an app on the instance with the scope profile")
+	}
+	if c.db.password == "" {
+		return c, errors.New("ANO_DB_PASSWORD is required (the read-only user of docs/database.sql)")
+	}
+	return c, nil
+}
+
+// authConfig: sign in with the instance. Everyone with an account there may sign in
+// (SignInWithoutRole); what they see is decided per person, by their account.
+func (c config) authConfig() auth.Config {
+	return auth.Config{
+		App:     "ano",
+		BaseURL: c.baseURL,
+		Secret:  []byte(c.secret),
+		Providers: []auth.Provider{&auth.Mastodon{
+			ProviderInfo: auth.ProviderInfo{ID: "mastodon", Label: strings.TrimPrefix(c.instance, "https://"), SignInWithoutRole: true},
+			Instance:     c.instance, ClientID: c.clientID, ClientSecret: c.clientSecret,
+		}},
+	}
+}
+
+// healthURL is where the container healthcheck finds the server. It follows
+// ANO_LISTEN: a wildcard or empty host means "this machine".
+func healthURL(listen string) (string, error) {
+	host, port, err := net.SplitHostPort(listen)
+	if err != nil {
+		return "", err
+	}
+	switch host {
+	case "", "0.0.0.0", "::":
+		host = "127.0.0.1"
+	}
+	return "http://" + net.JoinHostPort(host, port) + "/healthz", nil
+}
+
+func healthcheck() int {
+	u, err := healthURL(env("ANO_LISTEN", ":8080"))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	client := &http.Client{Timeout: 3 * time.Second}
+	resp, err := client.Get(u) // #nosec G107 -- local health probe, URL built from our own listen address
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return 1
+	}
+	return 0
+}
+
+func main() {
+	health := flag.Bool("healthcheck", false, "probe the local server and exit (for the container healthcheck)")
+	flag.Parse()
+	if *health {
+		os.Exit(healthcheck())
+	}
+	cfg, err := loadConfig()
+	if err != nil {
+		log.Fatal(err)
+	}
+	tmpl, err := parseTemplates()
+	if err != nil {
+		log.Fatal(err)
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	src, err := openSource(ctx, cfg.db, cfg.instance)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer src.Close()
+	st, err := openStore(filepath.Join(cfg.dataDir, "ano.db"))
+	if err != nil {
+		log.Fatalf("reports file in ANO_DATA=%s: %v", cfg.dataDir, err)
+	}
+	defer st.Close()
+	s, err := newServer(cfg, tmpl, src, st)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := s.withAuth(cfg.authConfig()); err != nil {
+		log.Fatal(err)
+	}
+	srv := &http.Server{
+		Addr:              cfg.listen,
+		Handler:           s.routes(),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      30 * time.Second, // keep every handler's own budget below this
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    16 << 10,
+	}
+	go func() {
+		<-ctx.Done()
+		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := srv.Shutdown(shutdown); err != nil {
+			log.Printf("shutdown: %v", err)
+		}
+	}()
+	log.Printf("ano %s listening on %s", version, cfg.listen)
+	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		log.Fatal(err)
+	}
+}

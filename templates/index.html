@@ -1,0 +1,18 @@
+{{template "head" .}}
+<section class="hero">
+  <p class="kicker">{{.T.kicker}}</p>
+  <h1>{{.T.hero_a}} <em>{{.T.hero_b}}</em>.</h1>
+  <p class="lede">{{.T.lede}}</p>
+  <p class="actions"><a class="btn" href="/login?next=/">{{printf .T.sign_in .Instance}}</a></p>
+</section>
+<div class="cat"><h2>{{.T.what_title}}</h2><span class="rule"></span></div>
+<div class="card prose">
+  <ul>
+    <li>{{.T.what_posts}}</li>
+    <li>{{.T.what_follows}}</li>
+    <li>{{.T.what_people}}</li>
+    <li>{{.T.what_more}}</li>
+  </ul>
+  <p>{{.T.privacy}}</p>
+</div>
+{{template "foot" .}}

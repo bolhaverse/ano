@@ -1,0 +1,323 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"html/template"
+	"log"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// firstYear: no report before this year, whatever the account's age.
+const firstYear = 2022
+
+// buildBudget: a report must be ready well inside the server's WriteTimeout (30 s).
+const buildBudget = 20 * time.Second
+
+func instanceHost(instance string) string {
+	if u, err := url.Parse(instance); err == nil && u.Host != "" {
+		return u.Host
+	}
+	return instance
+}
+
+// years the person can ask for: from the year the account was made (or firstYear) to this one.
+func (s *server) years(a account) []int {
+	now := s.now().In(zone).Year()
+	from := max(a.Created.In(zone).Year(), firstYear)
+	var ys []int
+	for y := now; y >= from; y-- {
+		ys = append(ys, y)
+	}
+	return ys
+}
+
+// pickYear: the ?y= or form year when it is one of ys, else the latest.
+func pickYear(v string, ys []int) (int, bool) {
+	if v == "" {
+		return ys[0], true
+	}
+	y, err := strconv.Atoi(v)
+	if err != nil {
+		return 0, false
+	}
+	for _, ok := range ys {
+		if y == ok {
+			return y, true
+		}
+	}
+	return 0, false
+}
+
+func sameDay(a, b time.Time) bool {
+	ay, am, ad := a.In(zone).Date()
+	by, bm, bd := b.In(zone).Date()
+	return ay == by && am == bm && ad == bd
+}
+
+// accountTTL: how long a looked-up account is remembered, so opening a stored report
+// doesn't touch the instance's database (decision 0002).
+const accountTTL = time.Hour
+
+type cachedAccount struct {
+	a       account
+	expires time.Time
+}
+
+// lookup: the local account by username, from memory when recent.
+func (s *server) lookup(ctx context.Context, name string) (account, error) {
+	key := strings.ToLower(name)
+	s.mu.Lock()
+	c, ok := s.accounts[key]
+	s.mu.Unlock()
+	if ok && s.now().Before(c.expires) {
+		return c.a, nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	a, err := s.src.account(ctx, name)
+	if err != nil {
+		return a, err
+	}
+	s.mu.Lock()
+	if len(s.accounts) > 10000 { // a ceiling; it fills again as people come back
+		clear(s.accounts)
+	}
+	s.accounts[key] = cachedAccount{a: a, expires: s.now().Add(accountTTL)}
+	s.mu.Unlock()
+	return a, nil
+}
+
+// signedIn: the signed-in person's account on the instance. ok false means the page was
+// already answered (not signed in, or an error).
+func (s *server) signedIn(w http.ResponseWriter, r *http.Request) (account, bool) {
+	name, ok := s.user(r)
+	if !ok {
+		return account{}, false
+	}
+	if strings.Contains(name, "@") { // only local accounts sign in with the instance
+		s.renderError(w, r, http.StatusForbidden)
+		return account{}, false
+	}
+	a, err := s.lookup(r.Context(), name)
+	if errors.Is(err, errNoAccount) {
+		s.renderError(w, r, http.StatusForbidden)
+		return account{}, false
+	}
+	if err != nil {
+		log.Printf("account %s: %v", name, err)
+		s.renderError(w, r, http.StatusServiceUnavailable)
+		return account{}, false
+	}
+	return a, true
+}
+
+func (s *server) handleIndex(w http.ResponseWriter, r *http.Request) {
+	p := s.newPage(w, r)
+	if _, ok := s.user(r); !ok {
+		s.render(w, http.StatusOK, "index.html", p)
+		return
+	}
+	a, ok := s.signedIn(w, r)
+	if !ok {
+		return
+	}
+	p.User, p.CSRF = a.Username, s.csrf(w, r)
+	if r.URL.Query().Get("forgot") == "1" {
+		p.Message = p.T["forgot"]
+	}
+	p.Years = s.years(a)
+	year, ok := pickYear(r.URL.Query().Get("y"), p.Years)
+	if !ok {
+		s.renderError(w, r, http.StatusNotFound)
+		return
+	}
+	p.Year = year
+	rep, found, err := s.st.get(a.ID, year)
+	if err != nil {
+		log.Printf("reading report %d/%d: %v", a.ID, year, err)
+		s.renderError(w, r, http.StatusInternalServerError)
+		return
+	}
+	if !found {
+		if last, err := s.st.built(a.ID, year); err == nil && !last.IsZero() && sameDay(last, s.now()) {
+			p.Wait = true
+		}
+	}
+	if found {
+		p.Report = &rep
+		p.CanRedo = !sameDay(rep.Generated, s.now())
+		// %20, not +: html/template writes + as &#43; in the attribute.
+		p.ShareURL = s.cfg.instance + "/share?text=" + strings.ReplaceAll(url.QueryEscape(shareText(p.T, p.Lang, rep, s.cfg.baseURL)), "+", "%20")
+	}
+	s.render(w, http.StatusOK, "report.html", p)
+}
+
+// handleGenerate builds the report the person asked for, once a day per year at most:
+// a report from today is shown as it is.
+func (s *server) handleGenerate(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
+	if err := r.ParseForm(); err != nil {
+		s.renderError(w, r, http.StatusBadRequest)
+		return
+	}
+	if _, ok := s.user(r); !ok {
+		http.Redirect(w, r, "/login?next=/", http.StatusSeeOther)
+		return
+	}
+	a, ok := s.signedIn(w, r)
+	if !ok {
+		return
+	}
+	year, ok := pickYear(r.PostForm.Get("y"), s.years(a))
+	if !ok {
+		s.renderError(w, r, http.StatusBadRequest)
+		return
+	}
+	back := "/?y=" + strconv.Itoa(year)
+	last, err := s.st.built(a.ID, year)
+	if err != nil {
+		log.Printf("reading report %d/%d: %v", a.ID, year, err)
+		s.renderError(w, r, http.StatusInternalServerError)
+		return
+	}
+	if !last.IsZero() && sameDay(last, s.now()) {
+		http.Redirect(w, r, back, http.StatusSeeOther)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), buildBudget)
+	defer cancel()
+	start := time.Now()
+	rep, err := s.src.build(ctx, a, year, s.now().UTC())
+	if errors.Is(err, errBusy) {
+		s.renderError(w, r, http.StatusTooManyRequests)
+		return
+	}
+	if err != nil {
+		log.Printf("report %d/%d: %v", a.ID, year, err)
+		s.renderError(w, r, http.StatusServiceUnavailable)
+		return
+	}
+	log.Printf("report %d/%d built in %s", a.ID, year, time.Since(start).Round(time.Millisecond))
+	if err := s.st.put(a.ID, rep); err != nil {
+		log.Printf("saving report %d/%d: %v", a.ID, year, err)
+		s.renderError(w, r, http.StatusInternalServerError)
+		return
+	}
+	http.Redirect(w, r, back, http.StatusSeeOther)
+}
+
+// handleForget deletes the person's stored reports.
+func (s *server) handleForget(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
+	if err := r.ParseForm(); err != nil {
+		s.renderError(w, r, http.StatusBadRequest)
+		return
+	}
+	if _, ok := s.user(r); !ok {
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
+	}
+	a, ok := s.signedIn(w, r)
+	if !ok {
+		return
+	}
+	if err := s.st.forget(a.ID); err != nil {
+		log.Printf("forgetting %d: %v", a.ID, err)
+		s.renderError(w, r, http.StatusInternalServerError)
+		return
+	}
+	http.Redirect(w, r, "/?forgot=1", http.StatusSeeOther)
+}
+
+// shareText: the post the share button opens on the instance. Only the person's own
+// numbers: never who interacted with them.
+func shareText(t map[string]string, lang string, r report, base string) string {
+	return fmt.Sprintf(t["share_text"], r.Year, num(lang, r.Posts), num(lang, r.NewFollowers), num(lang, r.FavsReceived), num(lang, r.BoostsReceived), base)
+}
+
+// num: 4912 → "4.912" in pt, "4,912" in en.
+func num(lang string, n int64) string {
+	sep := ","
+	if lang == "pt" {
+		sep = "."
+	}
+	s := strconv.FormatInt(n, 10)
+	neg := strings.HasPrefix(s, "-")
+	s = strings.TrimPrefix(s, "-")
+	var b strings.Builder
+	for i, c := range s {
+		if i > 0 && (len(s)-i)%3 == 0 {
+			b.WriteString(sep)
+		}
+		b.WriteRune(c)
+	}
+	if neg {
+		return "-" + b.String()
+	}
+	return b.String()
+}
+
+var months = map[string][]string{
+	"pt": {"janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"},
+	"en": {"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"},
+}
+
+func monthName(lang, m string) string {
+	i, err := strconv.Atoi(m)
+	if err != nil || i < 1 || i > 12 {
+		return m
+	}
+	return months[lang][i-1]
+}
+
+func day(lang string, t time.Time) string {
+	t = t.In(zone)
+	if lang == "pt" {
+		return fmt.Sprintf("%d de %s", t.Day(), months["pt"][t.Month()-1])
+	}
+	return fmt.Sprintf("%s %d", months["en"][t.Month()-1], t.Day())
+}
+
+func stamp(lang string, t time.Time) string {
+	t = t.In(zone)
+	if lang == "pt" {
+		return t.Format("02/01/2006 15:04")
+	}
+	return t.Format("2006-01-02 15:04")
+}
+
+func initial(s string) string {
+	for _, r := range s {
+		return strings.ToUpper(string(r))
+	}
+	return "?"
+}
+
+// postArgs and personArgs carry the page along into the "post" and "person" blocks.
+type postBlock struct {
+	P     page
+	Post  *post
+	Label string
+	Kind  string // favs | boosts | date: which number leads
+}
+
+type personBlock struct {
+	P      page
+	Person *person
+	Label  string
+	Kind   string // local | remote
+}
+
+func postArgs(p page, x *post, label, kind string) postBlock { return postBlock{p, x, label, kind} }
+func personArgs(p page, x *person, label, kind string) personBlock {
+	return personBlock{p, x, label, kind}
+}
+
+var funcs = template.FuncMap{"num": num, "month": monthName, "day": day, "stamp": stamp, "initial": initial,
+	"postArgs": postArgs, "personArgs": personArgs}

@@ -1,0 +1,81 @@
+{{template "head" .}}
+<section class="hero">
+  <p class="kicker">{{printf .T.report_kicker .Year .User}}</p>
+  <h1>{{.T.report_a}} <em>{{.T.report_b}}</em>.</h1>
+  <p class="lede">{{.T.report_lede}}</p>
+  {{if .Message}}<p class="stamp"><i></i>{{.Message}}</p>{{end}}
+  {{if gt (len .Years) 1}}<nav class="wins" aria-label="{{.T.years}}">{{range .Years}}<a href="/?y={{.}}"{{if eq . $.Year}} aria-current="page"{{end}}>{{.}}</a>{{end}}</nav>{{end}}
+</section>
+{{with .Report}}
+<div class="tiles">
+  <div class="tile hl"><span class="lab">{{$.T.t_followers}}</span><span class="val">{{num $.Lang .NewFollowers}}</span><span class="sub">{{$.T.t_followers_sub}}</span></div>
+  <div class="tile"><span class="lab">{{$.T.t_following}}</span><span class="val">{{num $.Lang .NewFollowing}}</span><span class="sub">{{$.T.t_following_sub}}</span></div>
+  <div class="tile"><span class="lab">{{$.T.t_posts}}</span><span class="val">{{num $.Lang .Posts}}</span><span class="sub">{{$.T.t_posts_sub}}</span></div>
+  <div class="tile"><span class="lab">{{$.T.t_favs}}</span><span class="val">{{num $.Lang .FavsReceived}}</span><span class="sub">{{printf $.T.t_favs_sub (num $.Lang .BoostsReceived)}}</span></div>
+</div>
+
+<div class="cat"><h2>{{$.T.posts_title}}</h2><span class="rule"></span></div>
+<div class="grid2">
+  {{template "post" (postArgs $ .TopFav $.T.top_fav "favs")}}
+  {{template "post" (postArgs $ .TopBoost $.T.top_boost "boosts")}}
+</div>
+
+<div class="cat"><h2>{{$.T.people_title}}</h2><span class="rule"></span></div>
+<div class="grid2">
+  {{template "person" (personArgs $ .TopLocal (printf $.T.top_local $.Instance) "local")}}
+  {{template "person" (personArgs $ .TopRemote (printf $.T.top_remote $.Instance) "remote")}}
+</div>
+
+<div class="cat"><h2>{{$.T.more_title}}</h2><span class="rule"></span></div>
+<div class="tiles">
+  <div class="tile"><span class="lab">{{$.T.t_hashtag}}</span>{{if .Hashtag}}<span class="val small-val">#{{.Hashtag.Name}}</span><span class="sub">{{printf $.T.t_times (num $.Lang .Hashtag.Count)}}</span>{{else}}<span class="sub">{{$.T.none}}</span>{{end}}</div>
+  <div class="tile"><span class="lab">{{$.T.t_month}}</span>{{if .BusiestMonth}}<span class="val small-val">{{month $.Lang .BusiestMonth.Name}}</span><span class="sub">{{printf $.T.t_month_sub (num $.Lang .BusiestMonth.Count)}}</span>{{else}}<span class="sub">{{$.T.none}}</span>{{end}}</div>
+</div>
+{{template "post" (postArgs $ .FirstPost $.T.first_post "date")}}
+
+<div class="share">
+  <a class="btn" href="{{$.ShareURL}}" rel="noopener">{{printf $.T.share $.Instance}}</a>
+  {{if $.CanRedo}}<form method="post" action="/generate" class="inline">{{$.CSRF}}<input type="hidden" name="y" value="{{$.Year}}"><button class="btn secondary" type="submit">{{$.T.refresh}}</button></form>{{end}}
+</div>
+<p class="note">{{printf $.T.generated (stamp $.Lang .Generated)}}{{if not $.CanRedo}} {{$.T.refresh_tomorrow}}{{end}}</p>
+<p class="note">{{$.T.rules}}</p>
+<form method="post" action="/forget" class="inline note">{{$.CSRF}}<button class="link" type="submit">{{$.T.forget}}</button></form>
+{{else}}
+<div class="card ask">
+  <p>{{printf .T.ask .Year}}</p>
+  {{if .Wait}}<p class="note">{{.T.ask_tomorrow}}</p>{{else}}
+  <form method="post" action="/generate">{{.CSRF}}<input type="hidden" name="y" value="{{.Year}}"><button class="btn" type="submit">{{printf .T.generate .Year}}</button></form>
+  <p class="note">{{.T.ask_note}}</p>{{end}}
+</div>
+{{end}}
+{{template "foot" .}}
+
+{{define "post"}}{{$T := .P.T}}
+<article class="post">
+  <span class="lab">{{.Label}}</span>
+  {{with .Post}}
+    {{if .Warning}}<p class="cw">{{printf $T.cw .Warning}}</p>{{else}}<blockquote>{{.Text}}</blockquote>{{end}}
+    <div class="meta">
+      {{if eq $.Kind "boosts"}}<span class="big"><b>{{num $.P.Lang .Boosts}}</b> {{$T.boosts}}</span><span><b>{{num $.P.Lang .Favs}}</b> {{$T.favs}}</span>
+      {{else if eq $.Kind "favs"}}<span class="big"><b>{{num $.P.Lang .Favs}}</b> {{$T.favs}}</span><span><b>{{num $.P.Lang .Boosts}}</b> {{$T.boosts}}</span>
+      {{else}}<span><b>{{num $.P.Lang .Favs}}</b> {{$T.favs}}</span><span><b>{{num $.P.Lang .Boosts}}</b> {{$T.boosts}}</span>{{end}}
+      <span>{{day $.P.Lang .Date}}</span>
+      <a href="{{.URL}}" rel="noopener">{{$T.open_post}}</a>
+    </div>
+  {{else}}<p class="empty">{{if eq $.Kind "date"}}{{$T.no_first}}{{else}}{{$T.no_post}}{{end}}</p>{{end}}
+</article>
+{{end}}
+
+{{define "person"}}{{$T := .P.T}}
+<div class="who">
+  {{with .Person}}
+  <div class="av av-{{$.Kind}}" aria-hidden="true">{{initial .Name}}</div>
+  <div>
+    <div class="lab">{{$.Label}}</div>
+    <div class="name">{{.Name}}</div>
+    <div class="acct">{{if .URL}}<a href="{{.URL}}" rel="noopener">@{{.Acct}}</a>{{else}}@{{.Acct}}{{end}}</div>
+    <div class="mix"><span><b>{{num $.P.Lang .Favs}}</b> {{$T.favs}}</span><span><b>{{num $.P.Lang .Boosts}}</b> {{$T.boosts}}</span><span><b>{{num $.P.Lang .Mentions}}</b> {{$T.mentions}}</span></div>
+  </div>
+  {{else}}<div><div class="lab">{{$.Label}}</div><p class="empty">{{$T.no_person}}</p></div>{{end}}
+</div>
+{{end}}

@@ -1,0 +1,18 @@
+# Changelog
+
+All notable changes to ano. Versions follow [SemVer](https://semver.org/); images are
+published as `registry.gutocarvalho.net/images/ano:<version>-<build>`.
+
+## 0.1.0 — 2026-12-09
+
+- First version: your year on the instance, made when you ask for it. Sign in with your
+  account and see your most liked and most boosted posts, your first post of the year, how
+  many people started following you and how many accounts you followed, the account from the
+  instance and the one from outside that interacted with you most, how many posts you wrote
+  and the likes and boosts they got, your most used hashtag and your busiest month.
+- The report is kept so you can open it again; from the next day a button refreshes it, and
+  another deletes your saved reports. Earlier years are there too, from the year your
+  account was made.
+- Share the summary on the instance: only your own numbers go in the post, never who
+  interacted with you.
+- In Portuguese and English.

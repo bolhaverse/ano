@@ -1,0 +1,19 @@
+# Put it behind your usual reverse proxy with HTTPS. Settings go in .env (see .env.example).
+# It must reach the instance's PostgreSQL (ANO_DB_HOST).
+services:
+  ano:
+    build: .
+    image: ano:local
+    container_name: ano
+    restart: unless-stopped
+    env_file: .env
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    volumes:
+      - ano-data:/data
+    ports:
+      - "127.0.0.1:8080:8080"
+volumes:
+  ano-data:
