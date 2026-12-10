@@ -164,7 +164,8 @@ type page struct {
 	Year     int
 	Years    []int   // the years the person can ask for
 	Report   *report // nil until they ask
-	CanRedo  bool    // the stored report is from an earlier day
+	CanRedo  bool    // the report can be made again today
+	Left     int     // how many more times today
 	ShareURL string  // compose a post with the summary on the instance
 	Card     *card   // the share card's data, drawn in the browser (card.go, assets/ano-card.js)
 	Owner    string  // whose report it is (the username)

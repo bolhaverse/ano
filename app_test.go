@@ -147,7 +147,7 @@ func TestSignedOutSeesSignIn(t *testing.T) {
 	}
 }
 
-func TestGenerateOncePerDay(t *testing.T) {
+func TestGenerateThreeTimesADay(t *testing.T) {
 	ts, src := testApp(t, "bolha")
 	_, body := get(t, ts.URL+"/", "X-Test-User", "guto")
 	if !strings.Contains(body, "Make my 2026") || !strings.Contains(body, `href="/?y=2023"`) || strings.Contains(body, `href="/?y=2022"`) {
@@ -158,32 +158,45 @@ func TestGenerateOncePerDay(t *testing.T) {
 		t.Fatalf("generate: %d %s, %d builds", r.StatusCode, r.Header.Get("Location"), src.builds)
 	}
 	_, body = get(t, ts.URL+"/?y=2026", "X-Test-User", "guto")
-	for _, want := range []string{"715", "4,912", "312", "&lt;b&gt;hello&lt;/b&gt;", "Content warning: spoiler here", "Maria Secret", "@joao@else.example", "#bolha", "March", "You can refresh it from tomorrow"} {
+	for _, want := range []string{"715", "4,912", "312", "&lt;b&gt;hello&lt;/b&gt;", "Content warning: spoiler here", "Maria Secret", "@joao@else.example", "#bolha", "March", "2 more time(s) today", ">Make it again<"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("report lacks %q", want)
 		}
 	}
-	if strings.Contains(body, "spoiler here</blockquote>") || strings.Contains(body, ">Refresh<") {
-		t.Error("warned post shown, or refresh offered on the same day")
+	if strings.Contains(body, "spoiler here</blockquote>") {
+		t.Error("warned post shown")
 	}
-	// The same day: no second build.
-	post_(t, ts.URL+"/generate", url.Values{"y": {"2026"}}, "X-Test-User", "guto")
-	if src.builds != 1 {
-		t.Fatalf("rebuilt on the same day: %d", src.builds)
+	// Three a day, then no more until tomorrow.
+	for range 3 {
+		post_(t, ts.URL+"/generate", url.Values{"y": {"2026"}}, "X-Test-User", "guto")
+	}
+	if src.builds != 3 {
+		t.Fatalf("%d builds on one day, want 3", src.builds)
+	}
+	_, body = get(t, ts.URL+"/?y=2026", "X-Test-User", "guto")
+	if strings.Contains(body, ">Make it again<") || !strings.Contains(body, "you can make it again tomorrow") {
+		t.Error("a fourth build offered on the same day")
+	}
+	// Each year counts on its own.
+	post_(t, ts.URL+"/generate", url.Values{"y": {"2025"}}, "X-Test-User", "guto")
+	if src.builds != 4 {
+		t.Fatalf("another year: %d builds", src.builds)
 	}
 }
 
 func TestRefreshOnAnotherDay(t *testing.T) {
 	ts, src := testApp(t, "bolha")
-	post_(t, ts.URL+"/generate", url.Values{"y": {"2025"}}, "X-Test-User", "guto")
+	for range 3 {
+		post_(t, ts.URL+"/generate", url.Values{"y": {"2025"}}, "X-Test-User", "guto")
+	}
 	testNow = testNow.Add(24 * time.Hour)
 	defer func() { testNow = testNow.Add(-24 * time.Hour) }()
 	_, body := get(t, ts.URL+"/?y=2025", "X-Test-User", "guto")
-	if !strings.Contains(body, ">Refresh<") {
-		t.Fatal("no refresh on the next day")
+	if !strings.Contains(body, ">Make it again<") || !strings.Contains(body, "3 more time(s)") {
+		t.Fatal("the count didn't start over the next day")
 	}
 	post_(t, ts.URL+"/generate", url.Values{"y": {"2025"}}, "X-Test-User", "guto")
-	if src.builds != 2 {
+	if src.builds != 4 {
 		t.Fatalf("builds %d", src.builds)
 	}
 }
@@ -256,13 +269,20 @@ func TestForget(t *testing.T) {
 		t.Fatalf("forget: %d", r.StatusCode)
 	}
 	_, body := get(t, ts.URL+"/?forgot=1", "X-Test-User", "guto")
-	if strings.Contains(body, "715") || !strings.Contains(body, "were deleted") || !strings.Contains(body, "make it again tomorrow") {
-		t.Fatal("report still there after forget, or no word about tomorrow")
+	if strings.Contains(body, "715") || !strings.Contains(body, "were deleted") || !strings.Contains(body, "Make my 2026") {
+		t.Fatal("report still there after forget, or no way to make it again")
 	}
-	// Deleting doesn't buy a second build on the same day.
-	post_(t, ts.URL+"/generate", url.Values{"y": {"2026"}}, "X-Test-User", "guto")
-	if src.builds != 1 {
-		t.Fatalf("forget then generate built again: %d builds", src.builds)
+	// Deleting doesn't buy more builds on the same day.
+	for range 4 {
+		post_(t, ts.URL+"/generate", url.Values{"y": {"2026"}}, "X-Test-User", "guto")
+		post_(t, ts.URL+"/forget", nil, "X-Test-User", "guto")
+	}
+	if src.builds != 3 {
+		t.Fatalf("forget then generate: %d builds, want 3", src.builds)
+	}
+	_, body = get(t, ts.URL+"/?y=2026", "X-Test-User", "guto")
+	if !strings.Contains(body, "make it again tomorrow") {
+		t.Fatal("no word about tomorrow after three")
 	}
 }
 
@@ -399,5 +419,18 @@ func TestUsernames(t *testing.T) {
 	}
 	if got := usernames(""); got == nil || len(got) != 0 {
 		t.Fatalf("empty: %#v", got)
+	}
+}
+
+func TestDisplayName(t *testing.T) {
+	for _, c := range []struct{ name, acct, want string }{
+		{"Riverfount :python: :linux:", "riverfount", "Riverfount"},
+		{":blobcat:", "cat@else.example", "cat"},
+		{"Isadora - The XMPP Lady®", "isadora@transverso.org", "Isadora - The XMPP Lady®"},
+		{"time 10:30:00", "t", "time 10:30:00"},
+	} {
+		if got := displayName(person{Name: c.name, Acct: c.acct}); got != c.want {
+			t.Errorf("%q: %q, want %q", c.name, got, c.want)
+		}
 	}
 }

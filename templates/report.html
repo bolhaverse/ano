@@ -13,6 +13,7 @@
   <div class="tile"><span class="lab">{{$.T.t_posts}}</span><span class="val">{{num $.Lang .Posts}}</span><span class="sub">{{$.T.t_posts_sub}}</span>{{if .AutoDelete}}<span class="autodel"><span class="pill">{{$.T.t_autodel_pill}}</span> {{printf $.T.t_autodel (num $.Lang .AutoDelete)}}</span>{{end}}</div>
   <div class="tile"><span class="lab">{{$.T.t_favs}}</span><span class="val">{{num $.Lang .FavsReceived}}</span><span class="sub">{{printf $.T.t_favs_sub (num $.Lang .BoostsReceived)}}</span></div>
 </div>
+{{if not $.Public}}<div class="sharetext"><a class="btn secondary" id="card-compose" href="{{$.ShareURL}}" rel="noopener">{{printf $.T.share_text_only $.Instance}}</a><span class="note">{{$.T.share_text_note}}</span></div>{{end}}
 
 {{if or (not $.Public) .TopFav .TopBoost}}
 <div class="cat"><h2>{{$.T.posts_title}}</h2><span class="rule"></span></div>
@@ -32,8 +33,8 @@
 <section class="card ranks" aria-labelledby="talkers-h">
   <div class="ranks-head"><h3 id="talkers-h">{{$.T.talkers_title}}</h3><span class="unit">{{$.T.talkers_unit}}</span></div>
   <ol>{{range $i, $p := .Talkers}}
-    <li><span class="pos{{if lt $i 3}} podium{{end}}">{{inc $i}}</span><span class="av av-sm av-{{if contains $p.Acct "@"}}remote{{else}}local{{end}}" aria-hidden="true">{{initial $p.Name}}</span>
-      <span class="who-sm"><span class="name">{{$p.Name}}</span><span class="acct">{{if $p.URL}}<a href="{{$p.URL}}" rel="noopener">@{{$p.Acct}}</a>{{else}}@{{$p.Acct}}{{end}}</span></span>
+    <li><span class="pos{{if lt $i 3}} podium{{end}}">{{inc $i}}</span><span class="av av-sm av-{{if contains $p.Acct "@"}}remote{{else}}local{{end}}" aria-hidden="true">{{initial (name $p)}}</span>
+      <span class="who-sm"><span class="name">{{name $p}}</span><span class="acct">{{if $p.URL}}<a href="{{$p.URL}}" rel="noopener">@{{$p.Acct}}</a>{{else}}@{{$p.Acct}}{{end}}</span></span>
       <b class="n">{{num $.Lang $p.Mentions}}</b><meter class="bar" min="0" max="{{$top}}" value="{{$p.Mentions}}"></meter></li>{{end}}
   </ol>
 </section>
@@ -70,13 +71,6 @@
 <p class="note">{{printf $.T.generated (stamp $.Lang .Generated)}}</p>
 <p class="note">{{printf $.T.public_note $.Instance}}</p>
 {{else}}
-<div class="share">
-  <button class="btn" id="card-share" type="button" hidden>{{$.T.card_share}}</button>
-  <a class="btn" id="card-compose" href="{{$.ShareURL}}" rel="noopener">{{printf $.T.share $.Instance}}</a>
-  <button class="btn secondary" id="card-download" type="button" hidden>{{$.T.card_download}}</button>
-  <button class="btn secondary" id="card-copy" type="button" hidden data-done="{{$.T.card_copied}}">{{$.T.card_copy_alt}}</button>
-  {{if $.CanRedo}}<form method="post" action="/generate" class="inline">{{$.CSRF}}<input type="hidden" name="y" value="{{$.Year}}"><button class="btn secondary" type="submit">{{$.T.refresh}}</button></form>{{end}}
-</div>
 {{if $.CanPost}}
 <form class="postcard" id="card-post" hidden data-busy="{{$.T.post_busy}}" data-fail="{{$.T.post_fail}}">{{$.CSRF}}<input type="hidden" name="y" value="{{$.Year}}">
   <label for="card-vis">{{$.T.post_vis}}</label>
@@ -85,7 +79,12 @@
   <p class="note" id="card-post-msg" role="status">{{printf $.T.post_note $.Instance}}</p>
 </form>
 {{end}}
-<p class="note" id="card-how" hidden>{{printf $.T.card_how $.Instance}}</p>
+<div class="share">
+  <button class="btn{{if $.CanPost}} secondary{{end}}" id="card-share" type="button" hidden>{{$.T.card_share}}</button>
+  <button class="btn secondary" id="card-download" type="button" hidden>{{$.T.card_download}}</button>
+  <button class="btn secondary" id="card-copy" type="button" hidden data-done="{{$.T.card_copied}}">{{$.T.card_copy_alt}}</button>
+</div>
+<p class="note" id="card-how" hidden>{{if $.CanPost}}{{printf $.T.card_how_post $.Instance}}{{else}}{{printf $.T.card_how $.Instance}}{{end}}</p>
 <script type="application/json" id="card-data">{{$.Card}}</script>
 <script src="/assets/ano-card.js?v={{$.Version}}" defer></script>
 
@@ -101,7 +100,10 @@
   <p class="note">{{$.T.public_what}}</p>
 </div>
 
-<p class="note">{{printf $.T.generated (stamp $.Lang .Generated)}}{{if not $.CanRedo}} {{$.T.refresh_tomorrow}}{{end}}</p>
+<div class="redo">
+  <p class="note">{{printf $.T.generated (stamp $.Lang .Generated)}}{{if $.CanRedo}} {{printf $.T.refresh_left $.Left}}{{else}} {{$.T.refresh_tomorrow}}{{end}}</p>
+  {{if $.CanRedo}}<form method="post" action="/generate" class="inline">{{$.CSRF}}<input type="hidden" name="y" value="{{$.Year}}"><button class="btn secondary" type="submit">{{$.T.refresh}}</button></form>{{end}}
+</div>
 <p class="note">{{$.T.rules}}</p>
 <form method="post" action="/forget" class="inline note">{{$.CSRF}}<button class="link" type="submit">{{$.T.forget}}</button></form>
 {{end}}
@@ -134,10 +136,10 @@
 {{define "person"}}{{$T := .P.T}}
 <div class="who">
   {{with .Person}}
-  <div class="av av-{{$.Kind}}" aria-hidden="true">{{initial .Name}}</div>
+  <div class="av av-{{$.Kind}}" aria-hidden="true">{{initial (name .)}}</div>
   <div>
     <div class="lab">{{$.Label}}</div>
-    <div class="name">{{.Name}}</div>
+    <div class="name">{{name .}}</div>
     <div class="acct">{{if .URL}}<a href="{{.URL}}" rel="noopener">@{{.Acct}}</a>{{else}}@{{.Acct}}{{end}}</div>
     <div class="mix"><span><b>{{num $.P.Lang .Favs}}</b> {{$T.favs}}</span><span><b>{{num $.P.Lang .Boosts}}</b> {{$T.boosts}}</span><span><b>{{num $.P.Lang .Mentions}}</b> {{$T.mentions}}</span></div>
   </div>

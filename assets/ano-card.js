@@ -166,7 +166,9 @@
     show('card-box'); show('card-how'); show('card-download'); show('card-post');
     if (navigator.clipboard) show('card-copy');
     const probe = new File([''], 'a.png', { type: 'image/png' });
-    if (navigator.canShare && navigator.canShare({ files: [probe] })) show('card-share');
+    // the system's share sheet only on a phone or tablet: on a computer it has no Mastodon
+    const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    if (touch && navigator.canShare && navigator.canShare({ files: [probe] })) show('card-share');
   }).catch(() => null);
 
   const on = (id, fn) => { if ($(id)) $(id).addEventListener('click', fn); };
@@ -197,8 +199,10 @@
         const { go } = await res.json();
         if (typeof go !== 'string' || !go.startsWith('https://')) throw new Error('go');
         window.location.assign(go);
-      } catch {
+      } catch (err) {
+        console.error('ano: posting the card', err);
         msg.textContent = form.dataset.fail;
+        msg.classList.add('fail');
         btn.disabled = false;
         btn.textContent = label;
       }

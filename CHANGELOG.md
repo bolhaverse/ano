@@ -3,6 +3,17 @@
 All notable changes to ano. Versions follow [SemVer](https://semver.org/); images are
 published as `registry.gutocarvalho.net/images/ano:<version>-<build>`.
 
+## 0.8.0 — 2026-12-10
+
+- Make the report again up to 3 times a day (it was once).
+- The text-only post of your numbers now sits right under them; the card section is about
+  the card: post it, share it from a phone, download it, copy its description.
+- "Share the card" only shows on a phone or tablet: on a computer the system's share menu has
+  no Mastodon.
+- Names lose the custom emoji codes (":python:") that can't be drawn here.
+- The numbers of the top tiles line up, and the small print is bigger.
+- Posting the card shows why when it fails.
+
 ## 0.7.0 — 2026-12-10
 
 - Post the card on bolha.us: choose who sees it, authorize on bolha.us, and the card goes out

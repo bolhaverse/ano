@@ -27,7 +27,14 @@ CREATE TABLE IF NOT EXISTS public (
   username   TEXT    NOT NULL,          -- lowercase: the page is found without the instance's database
   since      TEXT    NOT NULL,          -- RFC 3339, UTC
   PRIMARY KEY (account_id, year)
-)`, `CREATE INDEX IF NOT EXISTS public_username ON public (username)`}
+)`, `CREATE INDEX IF NOT EXISTS public_username ON public (username)`, `
+CREATE TABLE IF NOT EXISTS builds (
+  account_id INTEGER NOT NULL,          -- how many times a report was made on one day
+  year       INTEGER NOT NULL,
+  day        TEXT    NOT NULL,          -- São Paulo date, 2006-01-02
+  n          INTEGER NOT NULL,
+  PRIMARY KEY (account_id, year)
+)`}
 
 type store struct{ db *sql.DB }
 
@@ -81,6 +88,38 @@ func (s *store) built(accountID int64, year int) (time.Time, error) {
 		return time.Time{}, err
 	}
 	return time.Parse(time.RFC3339, v)
+}
+
+// buildsOn: how many times the report of that year was made on now's day (São Paulo).
+// Survives forget. A report made before the count existed counts as one.
+func (s *store) buildsOn(accountID int64, year int, now time.Time) (int, error) {
+	today := now.In(zone).Format(time.DateOnly)
+	var day string
+	var n int
+	err := s.db.QueryRow(`SELECT day, n FROM builds WHERE account_id = ? AND year = ?`, accountID, year).Scan(&day, &n)
+	if err == nil && day == today {
+		return n, nil
+	}
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return 0, err
+	}
+	if err == nil { // counted on another day
+		return 0, nil
+	}
+	last, err := s.built(accountID, year)
+	if err != nil || last.IsZero() || !sameDay(last, now) {
+		return 0, err
+	}
+	return 1, nil
+}
+
+// noteBuild records that the report of that year was made n times today (buildsOn read
+// before the build, plus one). The caller holds the account's build lock (handleGenerate).
+func (s *store) noteBuild(accountID int64, year int, now time.Time, n int) error {
+	_, err := s.db.Exec(`INSERT INTO builds (account_id, year, day, n) VALUES (?, ?, ?, ?)
+		ON CONFLICT (account_id, year) DO UPDATE SET day = excluded.day, n = excluded.n`,
+		accountID, year, now.In(zone).Format(time.DateOnly), n)
+	return err
 }
 
 // forget empties the person's reports (the "delete my reports" button): the contents go,

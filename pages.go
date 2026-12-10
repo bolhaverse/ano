@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,6 +17,9 @@ import (
 
 // firstYear: no report before this year, whatever the account's age.
 const firstYear = 2022
+
+// buildsPerDay: how many times a day the report of one year can be made, per account.
+const buildsPerDay = 3
 
 // buildBudget: a report must be ready well inside the server's WriteTimeout (30 s).
 const buildBudget = 20 * time.Second
@@ -156,14 +160,16 @@ func (s *server) handleIndex(w http.ResponseWriter, r *http.Request) {
 		s.renderError(w, r, http.StatusInternalServerError)
 		return
 	}
-	if !found {
-		if last, err := s.st.built(a.ID, year); err == nil && !last.IsZero() && sameDay(last, s.now()) {
-			p.Wait = true
-		}
+	used, err := s.st.buildsOn(a.ID, year, s.now())
+	if err != nil {
+		log.Printf("builds of %d/%d: %v", a.ID, year, err)
+		used = buildsPerDay
 	}
+	p.Left = max(buildsPerDay-used, 0)
+	p.Wait = !found && p.Left == 0
 	if found {
 		p.Report = &rep
-		p.CanRedo = !sameDay(rep.Generated, s.now())
+		p.CanRedo = p.Left > 0
 		c := newCard(p.T, p.Lang, rep, a.Username, p.Instance, strings.TrimPrefix(s.cfg.baseURL, "https://"), s.cfg.baseURL, s.cfg.hashtag)
 		p.Card = &c
 		// %20, not +: html/template writes + as &#43; in the attribute.
@@ -179,8 +185,8 @@ func (s *server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	s.render(w, http.StatusOK, "report.html", p)
 }
 
-// handleGenerate builds the report the person asked for, once a day per year at most:
-// a report from today is shown as it is.
+// handleGenerate builds the report the person asked for, buildsPerDay times a day per
+// year at most; past that the report is shown as it is.
 func (s *server) handleGenerate(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
 	if err := r.ParseForm(); err != nil {
@@ -217,13 +223,13 @@ func (s *server) handleGenerate(w http.ResponseWriter, r *http.Request) {
 		delete(s.building, key)
 		s.mu.Unlock()
 	}()
-	last, err := s.st.built(a.ID, year)
+	used, err := s.st.buildsOn(a.ID, year, s.now())
 	if err != nil {
-		log.Printf("reading report %d/%d: %v", a.ID, year, err)
+		log.Printf("builds of %d/%d: %v", a.ID, year, err)
 		s.renderError(w, r, http.StatusInternalServerError)
 		return
 	}
-	if !last.IsZero() && sameDay(last, s.now()) {
+	if used >= buildsPerDay {
 		http.Redirect(w, r, back, http.StatusSeeOther)
 		return
 	}
@@ -245,6 +251,9 @@ func (s *server) handleGenerate(w http.ResponseWriter, r *http.Request) {
 		log.Printf("saving report %d/%d: %v", a.ID, year, err)
 		s.renderError(w, r, http.StatusInternalServerError)
 		return
+	}
+	if err := s.st.noteBuild(a.ID, year, s.now(), used+1); err != nil {
+		log.Printf("counting build %d/%d: %v", a.ID, year, err)
 	}
 	http.Redirect(w, r, back, http.StatusSeeOther)
 }
@@ -338,6 +347,20 @@ func stamp(lang string, t time.Time) string {
 	return t.Format("2006-01-02 15:04")
 }
 
+// shortcode: a custom emoji in a display name (":python:"), which ano can't draw.
+var shortcode = regexp.MustCompile(`:[A-Za-z0-9_]*[A-Za-z_][A-Za-z0-9_]*:`)
+
+// displayName: a person's name without custom emoji shortcodes, spaces folded; their
+// username when nothing is left.
+func displayName(p person) string {
+	n := strings.Join(strings.Fields(shortcode.ReplaceAllString(p.Name, " ")), " ")
+	if n == "" {
+		user, _, _ := strings.Cut(p.Acct, "@")
+		return user
+	}
+	return n
+}
+
 func initial(s string) string {
 	for _, r := range s {
 		return strings.ToUpper(string(r))
@@ -365,6 +388,6 @@ func personArgs(p page, x *person, label, kind string) personBlock {
 	return personBlock{p, x, label, kind}
 }
 
-var funcs = template.FuncMap{"num": num, "month": monthName, "day": day, "dayName": dayName, "stamp": stamp, "initial": initial,
+var funcs = template.FuncMap{"num": num, "month": monthName, "day": day, "dayName": dayName, "stamp": stamp, "initial": initial, "name": displayName,
 	"inc": func(i int) int { return i + 1 }, "contains": strings.Contains,
 	"postArgs": postArgs, "personArgs": personArgs}
