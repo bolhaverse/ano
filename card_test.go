@@ -23,7 +23,7 @@ func cardReport() report {
 // The card carries the person's own numbers and post, never anyone else (rule 0).
 func TestCardIsTheirsOnly(t *testing.T) {
 	for _, lang := range []string{"pt", "en"} {
-		c := newCard(translations[lang], lang, cardReport(), "guto", "bolha.us", "ano.bolha.us", "https://ano.bolha.us", "MeuAnoNaBolha")
+		c := newCard(translations[lang], lang, cardReport(), "guto", "bolha.us", "ano.bolha.us", "https://ano.bolha.us", "", "MeuAnoNaBolha")
 		b, _ := json.Marshal(c)
 		s := string(b)
 		for _, bad := range []string{"maria", "Maria", "joao", "João", "%!"} {
@@ -50,7 +50,7 @@ func TestCardKeepsTheWarning(t *testing.T) {
 	r := cardReport()
 	r.TopFav = &post{Text: "hidden words", Warning: "spoilers", Favs: 3}
 	r.AutoDelete = 0
-	c := newCard(translations["pt"], "pt", r, "guto", "bolha.us", "ano.bolha.us", "https://ano.bolha.us", "")
+	c := newCard(translations["pt"], "pt", r, "guto", "bolha.us", "ano.bolha.us", "https://ano.bolha.us", "", "")
 	b, _ := json.Marshal(c)
 	if strings.Contains(string(b), "hidden words") || !strings.Contains(c.Quote.Text, "spoilers") || !strings.Contains(c.Alt, "spoilers") {
 		t.Errorf("warned post: %s", b)

@@ -3,6 +3,15 @@
 All notable changes to ano. Versions follow [SemVer](https://semver.org/); images are
 published as `registry.gutocarvalho.net/images/ano:<version>-<build>`.
 
+## 0.9.0 — 2026-12-10
+
+- The card leads with followers gained, new follows, likes and boosts. Posts become a line
+  below: "posts in the year", or, for an account with auto-delete, "posts still up since"
+  the oldest one left, with a note at the foot of the card.
+- The most liked post shows its date on the card and in the description.
+- With the public page on, the post links to it, inviting people to see the whole year.
+- On the page, the auto-delete tile keeps only the yellow pill; what it means is right below the tiles.
+
 ## 0.8.0 — 2026-12-10
 
 - Make the report again up to 3 times a day (it was once).

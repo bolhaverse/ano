@@ -23,8 +23,8 @@ button.link{background:none;border:0;padding:0;color:var(--text-dim);text-decora
 .who .mix{display:flex;flex-wrap:wrap;gap:12px;margin-top:6px;font-family:var(--mono);font-size:.76rem;color:var(--text-dim)}
 .who .mix b{color:var(--text)}
 .tile .sub{font-family:var(--mono);font-size:.72rem;color:var(--text-faint);margin-top:4px}
-.tile .autodel{display:block;font-size:.78rem;color:var(--text-dim);margin-top:10px;line-height:1.45}
-.tile .autodel .pill{margin-right:4px}
+.tile .autodel{display:block;margin-top:10px}
+.tile .autodel .pill{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 .tile .small-val{font-size:1.5rem;overflow-wrap:anywhere}
 .empty{margin:0;color:var(--text-faint)}
 .share{display:flex;gap:10px;margin-top:26px;flex-wrap:wrap;align-items:center}
@@ -85,3 +85,7 @@ button.link{background:none;border:0;padding:0;color:var(--text-dim);text-decora
 /* the text-only post, beside the numbers it carries */
 .sharetext{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:14px 0 4px}
 .sharetext .note{margin:0;flex:1 1 280px}
+
+/* what the auto-delete pill means, under the tiles */
+.autodel-note{margin:8px 0 0;font-size:.9rem;line-height:1.5;color:var(--text-dim)}
+.autodel-note b{font-weight:700;color:var(--text)}

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -16,6 +17,20 @@ import (
 
 func publicPath(username string, year int) string {
 	return "/@" + username + "?y=" + strconv.Itoa(year)
+}
+
+// publicURL: the public page of this year if it is on, "" if not (or if that can't be read:
+// the post then just leaves the link out).
+func (s *server) publicURL(id int64, username string, year int) string {
+	ys, err := s.st.publicYears(id)
+	if err != nil {
+		log.Printf("public years of %d: %v", id, err)
+		return ""
+	}
+	if !slices.Contains(ys, year) {
+		return ""
+	}
+	return s.cfg.baseURL + publicPath(username, year)
 }
 
 // handlePublic turns the public page of a year on or off. Only for a report that exists.
@@ -104,7 +119,7 @@ func (s *server) handlePublicPage(w http.ResponseWriter, r *http.Request, name s
 	p.Public, p.Owner, p.Year, p.Years = true, a.Username, year, ys
 	pub := publicView(rep)
 	p.Report = &pub
-	c := newCard(p.T, p.Lang, pub, a.Username, p.Instance, strings.TrimPrefix(s.cfg.baseURL, "https://"), s.cfg.baseURL, s.cfg.hashtag)
+	c := newCard(p.T, p.Lang, pub, a.Username, p.Instance, strings.TrimPrefix(s.cfg.baseURL, "https://"), s.cfg.baseURL, s.cfg.baseURL+publicPath(a.Username, year), s.cfg.hashtag)
 	p.Card = &c
 	s.render(w, http.StatusOK, "report.html", p)
 }

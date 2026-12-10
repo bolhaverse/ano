@@ -98,3 +98,22 @@ func TestPublicViewKeepsOthersOut(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 }
+
+// The post (share link and card text) invites people to the public page only while it is on.
+func TestShareTextLinksThePublicPage(t *testing.T) {
+	ts, _ := testApp(t, "bolha")
+	as := []string{"X-Test-User", "guto"}
+	link := url.QueryEscape("https://ano.example/@guto?y=2026")
+	post_(t, ts.URL+"/generate", url.Values{"y": {"2026"}}, as...)
+	if _, own := get(t, ts.URL+"/?y=2026", as...); strings.Contains(own, link) {
+		t.Fatal("the share text links a page that isn't public")
+	}
+	post_(t, ts.URL+"/public", url.Values{"y": {"2026"}, "on": {"1"}}, as...)
+	if _, own := get(t, ts.URL+"/?y=2026", as...); !strings.Contains(own, link) {
+		t.Fatal("the share text doesn't link the public page")
+	}
+	post_(t, ts.URL+"/public", url.Values{"y": {"2026"}, "on": {"0"}}, as...)
+	if _, own := get(t, ts.URL+"/?y=2026", as...); strings.Contains(own, link) {
+		t.Fatal("the link stayed after the page went off")
+	}
+}

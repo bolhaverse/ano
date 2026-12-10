@@ -170,10 +170,6 @@ func (s *server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	if found {
 		p.Report = &rep
 		p.CanRedo = p.Left > 0
-		c := newCard(p.T, p.Lang, rep, a.Username, p.Instance, strings.TrimPrefix(s.cfg.baseURL, "https://"), s.cfg.baseURL, s.cfg.hashtag)
-		p.Card = &c
-		// %20, not +: html/template writes + as &#43; in the attribute.
-		p.ShareURL = s.cfg.instance + "/share?text=" + strings.ReplaceAll(url.QueryEscape(c.Text), "+", "%20")
 		ys, err := s.st.publicYears(a.ID)
 		if err != nil {
 			log.Printf("public years of %d: %v", a.ID, err)
@@ -181,6 +177,10 @@ func (s *server) handleIndex(w http.ResponseWriter, r *http.Request) {
 		p.PublicOn = slices.Contains(ys, year)
 		p.CanPost = s.canPost()
 		p.PageURL = s.cfg.baseURL + publicPath(a.Username, year)
+		c := newCard(p.T, p.Lang, rep, a.Username, p.Instance, strings.TrimPrefix(s.cfg.baseURL, "https://"), s.cfg.baseURL, s.publicURL(a.ID, a.Username, year), s.cfg.hashtag)
+		p.Card = &c
+		// %20, not +: html/template writes + as &#43; in the attribute.
+		p.ShareURL = s.cfg.instance + "/share?text=" + strings.ReplaceAll(url.QueryEscape(c.Text), "+", "%20")
 	}
 	s.render(w, http.StatusOK, "report.html", p)
 }
@@ -283,8 +283,18 @@ func (s *server) handleForget(w http.ResponseWriter, r *http.Request) {
 
 // shareText: the post the share button opens on the instance. Only the person's own
 // numbers: never who interacted with them.
-func shareText(t map[string]string, lang string, r report, base string) string {
-	return fmt.Sprintf(t["share_text"], r.Year, num(lang, r.Posts), num(lang, r.NewFollowers), num(lang, r.FavsReceived), num(lang, r.BoostsReceived), base)
+// With auto-delete the posts are the ones still up; page, when public, is linked.
+func shareText(t map[string]string, lang string, r report, base, page string) string {
+	posts := fmt.Sprintf(t["share_posts"], num(lang, r.Posts))
+	if r.AutoDelete > 0 {
+		posts = fmt.Sprintf(t["share_posts_up"], num(lang, r.Posts))
+	}
+	s := fmt.Sprintf(t["share_text"], r.Year, num(lang, r.NewFollowers), num(lang, r.FavsReceived), num(lang, r.BoostsReceived), posts)
+	// one link per line: two addresses in a row read as one
+	if page != "" {
+		s += "\n\n" + fmt.Sprintf(t["share_page"], page)
+	}
+	return s + "\n\n" + fmt.Sprintf(t["share_make"], base)
 }
 
 // num: 4912 → "4.912" in pt, "4,912" in en.

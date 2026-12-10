@@ -121,7 +121,7 @@ func (s *server) handleCardPost(w http.ResponseWriter, r *http.Request) {
 	}
 	lang := s.language(w, r)
 	t := translations[lang]
-	c := newCard(t, lang, rep, a.Username, instanceHost(s.cfg.instance), strings.TrimPrefix(s.cfg.baseURL, "https://"), s.cfg.baseURL, s.cfg.hashtag)
+	c := newCard(t, lang, rep, a.Username, instanceHost(s.cfg.instance), strings.TrimPrefix(s.cfg.baseURL, "https://"), s.cfg.baseURL, s.publicURL(a.ID, a.Username, year), s.cfg.hashtag)
 	p := pendingPost{user: strings.ToLower(a.Username), year: year, image: img, text: c.Text, alt: clipRunes(c.Alt, maxAltChars),
 		lang: lang, visibility: vis, verifier: randomString(32), idem: randomString(16), expires: s.now().Add(pendingTTL)}
 	state := randomString(32)
