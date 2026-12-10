@@ -28,3 +28,6 @@ hashes.
 - A Mastodon upgrade that renames a column breaks the report: the test schema
   (`testdata/mastodon.sql`) and the grants must follow.
 - A new item that needs a new table means a new grant: run `docs/database.sql` again.
+- 0.3.0 added three columns of `account_statuses_cleanup_policies` (whether the account
+  deletes old posts, and after how long). That one query runs outside the report's
+  transaction and is never fatal, so the app can ship before the grant is applied.

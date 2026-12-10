@@ -3,6 +3,11 @@
 All notable changes to ano. Versions follow [SemVer](https://semver.org/); images are
 published as `registry.gutocarvalho.net/images/ano:<version>-<build>`.
 
+## 0.3.0 — 2026-12-10
+
+- If your account deletes old posts automatically, the post count says so, with the number
+  of days: the posts counted are the ones still up.
+
 ## 0.2.0 — 2026-12-10
 
 - "Interacted most" no longer shows the instance's own service accounts (a monitor, the

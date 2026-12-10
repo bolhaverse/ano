@@ -33,3 +33,5 @@ GRANT SELECT (id, username, domain, display_name, url, uri, created_at, suspende
 -- The rest holds nothing secret.
 GRANT SELECT ON statuses, status_stats, follows, favourites, mentions, blocks, mutes, account_domain_blocks,
   statuses_tags, tags TO ano;
+-- Whether the account deletes its old posts automatically, and after how long (0.3.0).
+GRANT SELECT (account_id, enabled, min_status_age) ON account_statuses_cleanup_policies TO ano;

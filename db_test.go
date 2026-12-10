@@ -74,7 +74,7 @@ func TestReportFromTheDatabase(t *testing.T) {
 	pFirst, pEarly, pOld, myBoost := sid(first, 6), sid(early, 7), sid(old, 8), sid(may, 9)
 	other := sid(apr, 20) // someone else's post that I boosted
 	fixtures := []string{
-		`TRUNCATE account_domain_blocks, accounts, users, statuses, status_stats, follows, favourites, mentions, blocks, mutes, statuses_tags, tags RESTART IDENTITY`,
+		`TRUNCATE account_statuses_cleanup_policies, account_domain_blocks, accounts, users, statuses, status_stats, follows, favourites, mentions, blocks, mutes, statuses_tags, tags RESTART IDENTITY`,
 		`INSERT INTO accounts (id, username, domain, display_name, url, created_at, actor_type, suspended_at, private_key) VALUES
 			(1, 'guto', NULL, 'Guto', NULL, '2022-11-01', 'Person', NULL, 'SECRET KEY'),
 			(2, 'maria', NULL, 'Maria', NULL, '2022-11-01', 'Person', NULL, NULL),
@@ -90,6 +90,7 @@ func TestReportFromTheDatabase(t *testing.T) {
 			(13, 'monitor', NULL, '', NULL, '2022-11-01', 'Person', NULL, NULL)`,
 		`INSERT INTO accounts (id, username, domain, created_at, silenced_at) VALUES (9, 'quiet', NULL, '2022-11-01', '2026-02-01')`,
 		`INSERT INTO account_domain_blocks (account_id, domain) VALUES (1, 'spam.example')`,
+		`INSERT INTO account_statuses_cleanup_policies (account_id, enabled, min_status_age) VALUES (1, true, 1209600), (2, false, 86400)`,
 		`INSERT INTO statuses (id, account_id, text, spoiler_text, created_at, visibility, reblog_of_id, deleted_at) VALUES
 			(` + i64(p1) + `, 1, 'the most liked  post', '', '` + ts(mar1) + `', 0, NULL, NULL),
 			(` + i64(p2) + `, 1, 'hidden text', 'cw here', '` + ts(mar2) + `', 1, NULL, NULL),
@@ -161,6 +162,9 @@ func TestReportFromTheDatabase(t *testing.T) {
 	if r.Posts != 5 || r.FavsReceived != 112 || r.BoostsReceived != 56 {
 		t.Errorf("totals: %d posts, %d favs, %d boosts", r.Posts, r.FavsReceived, r.BoostsReceived)
 	}
+	if r.AutoDelete != 14 {
+		t.Errorf("auto delete: %d days, want 14", r.AutoDelete)
+	}
 	if r.NewFollowers != 1 || r.NewFollowing != 1 {
 		t.Errorf("follows: %d followers, %d following", r.NewFollowers, r.NewFollowing)
 	}
@@ -197,6 +201,11 @@ func TestReportFromTheDatabase(t *testing.T) {
 	}
 	if p := r.TopRemote; p == nil || p.Acct != "ana@far.example" || p.URL != "" {
 		t.Errorf("remote with a javascript: url: %+v", p)
+	}
+
+	// Without the policy, no auto delete (maria's is turned off).
+	if days := src.autoDelete(ctx, account{ID: 2, Username: "maria"}); days != 0 {
+		t.Errorf("disabled policy: %d days", days)
 	}
 
 	// An empty year is a report with zeros, not an error.

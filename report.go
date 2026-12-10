@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"net"
 	"net/url"
 	"strings"
@@ -42,6 +43,10 @@ type report struct {
 	BoostsReceived int64 `json:"boosts_received"`
 	NewFollowers   int64 `json:"new_followers"` // started following in the year and still follow
 	NewFollowing   int64 `json:"new_following"` // followed in the year and still followed
+
+	// AutoDelete: the account deletes its old posts automatically (Mastodon's "automated post
+	// deletion"), after this many days; 0 when it doesn't. Explains a low post count.
+	AutoDelete int64 `json:"auto_delete,omitempty"`
 
 	TopFav    *post `json:"top_fav,omitempty"`   // most liked public or unlisted post
 	TopBoost  *post `json:"top_boost,omitempty"` // most boosted one
@@ -195,6 +200,7 @@ func (s *pgSource) build(ctx context.Context, a account, year int, now time.Time
 		return report{}, ctx.Err()
 	}
 	r := report{Year: year, Generated: now}
+	r.AutoDelete = s.autoDelete(ctx, a)
 	loID, hiID, lo, hi := yearBounds(year)
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
 	if err != nil {
@@ -286,6 +292,22 @@ func (s *pgSource) scanPost(a account, row pgx.Row) (*post, error) {
 		p.Text = excerpt(text, textChars)
 	}
 	return &p, nil
+}
+
+// autoDelete: after how many days the account deletes its old posts, 0 if it doesn't. Outside
+// the report's transaction and never fatal: without the grant (docs/database.sql) the report
+// is made without it.
+func (s *pgSource) autoDelete(ctx context.Context, a account) int64 {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	var days int64
+	err := s.pool.QueryRow(ctx, `SELECT COALESCE(max((min_status_age + 86399) / 86400), 0)
+		FROM account_statuses_cleanup_policies WHERE account_id = $1 AND enabled`, a.ID).Scan(&days)
+	if err != nil {
+		log.Printf("auto delete of %s: %v", a.Username, err)
+		return 0
+	}
+	return days
 }
 
 // topPeople: who interacted most with the person's posts of the year, one from the

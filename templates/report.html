@@ -10,7 +10,7 @@
 <div class="tiles">
   <div class="tile hl"><span class="lab">{{$.T.t_followers}}</span><span class="val">{{num $.Lang .NewFollowers}}</span><span class="sub">{{$.T.t_followers_sub}}</span></div>
   <div class="tile"><span class="lab">{{$.T.t_following}}</span><span class="val">{{num $.Lang .NewFollowing}}</span><span class="sub">{{$.T.t_following_sub}}</span></div>
-  <div class="tile"><span class="lab">{{$.T.t_posts}}</span><span class="val">{{num $.Lang .Posts}}</span><span class="sub">{{$.T.t_posts_sub}}</span></div>
+  <div class="tile"><span class="lab">{{$.T.t_posts}}</span><span class="val">{{num $.Lang .Posts}}</span><span class="sub">{{$.T.t_posts_sub}}</span>{{if .AutoDelete}}<span class="autodel"><span class="pill">{{$.T.t_autodel_pill}}</span> {{printf $.T.t_autodel (num $.Lang .AutoDelete)}}</span>{{end}}</div>
   <div class="tile"><span class="lab">{{$.T.t_favs}}</span><span class="val">{{num $.Lang .FavsReceived}}</span><span class="sub">{{printf $.T.t_favs_sub (num $.Lang .BoostsReceived)}}</span></div>
 </div>
 

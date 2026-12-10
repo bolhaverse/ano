@@ -58,7 +58,11 @@ func (f *fakeSource) build(_ context.Context, a account, year int, now time.Time
 	if f.fail != nil {
 		return report{}, f.fail
 	}
-	return report{Year: year, Generated: now, Posts: 731, FavsReceived: 4912, BoostsReceived: 195, NewFollowers: 715, NewFollowing: 280,
+	var autoDelete int64
+	if a.Username == "guto" {
+		autoDelete = 14
+	}
+	return report{Year: year, Generated: now, AutoDelete: autoDelete, Posts: 731, FavsReceived: 4912, BoostsReceived: 195, NewFollowers: 715, NewFollowing: 280,
 		TopFav:    &post{ID: 1, URL: "https://bolha.example/@" + a.Username + "/1", Text: "<b>hello</b> world", Favs: 312, Boosts: 141, Date: now},
 		TopBoost:  &post{ID: 2, URL: "https://bolha.example/@" + a.Username + "/2", Warning: "spoiler here", Favs: 10, Boosts: 208, Date: now},
 		TopLocal:  &person{Acct: "maria", Name: "Maria Secret", URL: "https://bolha.example/@maria", Favs: 94, Boosts: 31, Mentions: 48},
@@ -321,6 +325,25 @@ func TestReportHasNothingInline(t *testing.T) {
 				t.Errorf("%s report has %q", lang, bad)
 			}
 		}
+	}
+}
+
+// An account that deletes its old posts says so beside the post count, explained.
+func TestAutoDeleteShows(t *testing.T) {
+	ts, src := testApp(t, "bolha")
+	src.mu.Lock()
+	src.accounts["maria"] = account{ID: 2, Username: "maria", Created: src.accounts["guto"].Created}
+	src.mu.Unlock()
+	for _, u := range []string{"guto", "maria"} {
+		post_(t, ts.URL+"/generate", url.Values{"y": {"2026"}}, "X-Test-User", u)
+	}
+	_, body := get(t, ts.URL+"/?lang=pt", "X-Test-User", "guto")
+	if !strings.Contains(body, "limpeza automática") || !strings.Contains(body, "mais de 14 dias") {
+		t.Errorf("guto's report has no auto-delete note")
+	}
+	_, body = get(t, ts.URL+"/?lang=en", "X-Test-User", "maria")
+	if strings.Contains(body, "auto-delete") {
+		t.Errorf("maria's report says auto-delete")
 	}
 }
 

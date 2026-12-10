@@ -23,6 +23,8 @@ button.link{background:none;border:0;padding:0;color:var(--text-dim);text-decora
 .who .mix{display:flex;flex-wrap:wrap;gap:12px;margin-top:6px;font-family:var(--mono);font-size:.76rem;color:var(--text-dim)}
 .who .mix b{color:var(--text)}
 .tile .sub{font-family:var(--mono);font-size:.72rem;color:var(--text-faint);margin-top:4px}
+.tile .autodel{display:block;font-size:.78rem;color:var(--text-dim);margin-top:10px;line-height:1.45}
+.tile .autodel .pill{margin-right:4px}
 .tile .small-val{font-size:1.5rem;overflow-wrap:anywhere}
 .empty{margin:0;color:var(--text-faint)}
 .share{display:flex;gap:10px;margin-top:26px;flex-wrap:wrap;align-items:center}
