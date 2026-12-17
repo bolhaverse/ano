@@ -1,0 +1,27 @@
+# betterleaks 2 config (expression format). The old gitleaks format stays in .gitleaks.toml,
+# which gitleaks and the CI's betterleaks 1 still read. Check with: betterleaks config check -c .betterleaks.toml
+#
+# prefilter: paths never scanned. Go test fixtures carry fake secrets on purpose.
+prefilter = '''
+matchesAny(attributes["path"], [
+  `_test\.go$`,
+  `(?:^|/)\.betterleaks\.toml$`,
+])
+'''
+
+# filter: findings dropped after a match. Placeholders, not secrets:
+# change-me in .env.example and README, the throwaway Postgres of the CI test job (admin),
+# an upper-case variable name (it names where the secret lives), and ano-test, the throwaway
+# password of the CI test database user.
+filter = '''
+matchesAny(finding["secret"], [
+  `^change-me(?:-too)?$`,
+  `^ano-test$`,
+  `^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+=?$`,
+]) || matchesAny(finding["line"], [
+  `^\s*(?:POSTGRES_PASSWORD|PGPASSWORD):\s*admin\s*$`,
+])
+'''
+
+[extend]
+useDefault = true
