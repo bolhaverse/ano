@@ -1,4 +1,4 @@
-/* ano's own rules, beside style.css from open/gcn/ui (never edited here). */
+/* ano's own rules, beside style.css from open/base/ui (never edited here). */
 .actions{margin-top:24px}
 form.inline{display:inline}
 button.toggle{cursor:pointer;font-family:var(--mono);font-size:.72rem;font-weight:400;color:var(--text-dim);background:var(--surface);border:1px solid var(--border);padding:6px 12px}
