@@ -1,8 +1,0 @@
-[extend]
-useDefault = true
-
-[allowlist]
-description = "Test fixtures: Go tests, and the throwaway password of the CI test database user (.gitlab-ci.yml)"
-paths = ['''.*_test\.go$''']
-regexTarget = "line"
-regexes = ['''ANO_TEST_APP_PASSWORD: ano-test''', '''password="'ano-test'"''']
