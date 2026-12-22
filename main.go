@@ -24,6 +24,8 @@ import (
 	"unicode"
 
 	"gitlab.gutocarvalho.net/open/base/goweb/auth"
+	"gitlab.gutocarvalho.net/open/base/goweb/logkit"
+	"gitlab.gutocarvalho.net/open/base/goweb/metrics"
 )
 
 //go:embed templates/*.html
@@ -52,6 +54,8 @@ type config struct {
 	postClientSecret string
 
 	db dbConfig // the instance's PostgreSQL, read with a read-only user (docs/database.sql)
+
+	metrics metrics.Config // the /metrics listener; off when empty
 }
 
 type dbConfig struct {
@@ -106,6 +110,10 @@ func loadConfig() (config, error) {
 	}
 	if _, _, err := net.SplitHostPort(c.listen); err != nil {
 		return c, fmt.Errorf("ANO_LISTEN must be host:port or :port, got %q", c.listen)
+	}
+	c.metrics.Listen = os.Getenv("ANO_METRICS_LISTEN")
+	if c.metrics.Check() != nil {
+		return c, fmt.Errorf("ANO_METRICS_LISTEN must be host:port or :port, got %q", c.metrics.Listen)
 	}
 	if _, ok := translations[c.lang]; !ok {
 		return c, fmt.Errorf("ANO_LANG must be pt or en, got %q", c.lang)
@@ -187,52 +195,49 @@ func main() {
 	if *health {
 		os.Exit(healthcheck())
 	}
+	logkit.Init("ano", version) // one JSON object per line from here on
 	cfg, err := loadConfig()
 	if err != nil {
-		log.Fatal(err)
+		logkit.Fatal(err)
 	}
 	tmpl, err := parseTemplates()
 	if err != nil {
-		log.Fatal(err)
+		logkit.Fatal(err)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	src, err := openSource(ctx, cfg.db, cfg.instance)
 	if err != nil {
-		log.Fatal(err)
+		logkit.Fatal(err)
 	}
 	defer src.Close()
 	st, err := openStore(filepath.Join(cfg.dataDir, "ano.db"))
 	if err != nil {
-		log.Fatalf("reports file in ANO_DATA=%s: %v", cfg.dataDir, err)
+		logkit.Fatal(fmt.Errorf("reports file in ANO_DATA=%s: %w", cfg.dataDir, err))
 	}
 	defer st.Close()
 	s, err := newServer(cfg, tmpl, src, st)
 	if err != nil {
-		log.Fatal(err)
+		logkit.Fatal(err)
 	}
 	if err := s.withAuth(cfg.authConfig()); err != nil {
-		log.Fatal(err)
+		logkit.Fatal(err)
 	}
+	m := s.newMetrics()
 	srv := &http.Server{
 		Addr:              cfg.listen,
-		Handler:           s.routes(),
+		Handler:           m.HTTP(s.routes()),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      30 * time.Second, // keep every handler's own budget below this
 		IdleTimeout:       60 * time.Second,
 		MaxHeaderBytes:    16 << 10,
 	}
-	go func() {
-		<-ctx.Done()
-		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		if err := srv.Shutdown(shutdown); err != nil {
-			log.Printf("shutdown: %v", err)
-		}
-	}()
+	if err := m.Start(ctx, cfg.metrics.Listen); err != nil {
+		logkit.Fatal(err)
+	}
 	log.Printf("ano %s listening on %s", version, cfg.listen)
-	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-		log.Fatal(err)
+	if err := s.probes.Serve(ctx, srv); err != nil { // returns after the requests in flight end
+		logkit.Fatal(err)
 	}
 }

@@ -3,6 +3,13 @@
 All notable changes to ano. Versions follow [SemVer](https://semver.org/); images are
 published as `registry.gutocarvalho.net/images/ano:<version>-<build>`.
 
+## 0.10.0 — 2026-12-22
+
+- `/livez` and `/readyz`, for Kubernetes: the first says the process answers, the second that it can take requests (its database answers and it is not stopping). `/healthz` stays as it was.
+- A stop or an update no longer cuts the requests in progress.
+- `/metrics` for Prometheus, on a port of its own: `ANO_METRICS_LISTEN` (e.g. `:9090`), off by default.
+- The log is one JSON object per line, plain text on a terminal.
+
 ## 0.9.1 — 2026-12-22
 
 - Signing out now ends the session on the server too: a copied cookie stops working.

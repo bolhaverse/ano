@@ -6,6 +6,7 @@ import (
 	"html/template"
 	"io/fs"
 	"log"
+	"log/slog"
 	"net/http"
 	"runtime/debug"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"gitlab.gutocarvalho.net/open/base/goweb/auth"
+	"gitlab.gutocarvalho.net/open/base/goweb/probe"
 	"gitlab.gutocarvalho.net/open/bolha/ano/internal/relnotes"
 )
 
@@ -35,15 +37,18 @@ type server struct {
 	user    func(r *http.Request) (string, bool)
 	csrf    func(w http.ResponseWriter, r *http.Request) template.HTML
 	protect func(http.Handler) http.Handler
+
+	probes *probe.Probes // /livez, /readyz and the stop
 }
 
 func newServer(cfg config, tmpl *template.Template, src source, st *store) (*server, error) {
-	s := &server{cfg: cfg, tmpl: tmpl, src: src, st: st, now: time.Now, accounts: map[string]cachedAccount{}, building: map[[2]int64]bool{},
+	s := &server{probes: probe.New(), cfg: cfg, tmpl: tmpl, src: src, st: st, now: time.Now, accounts: map[string]cachedAccount{}, building: map[[2]int64]bool{},
 		pending: map[string]pendingPost{}, http: &http.Client{Timeout: 15 * time.Second},
 		user:    func(*http.Request) (string, bool) { return "", false },
 		csrf:    func(http.ResponseWriter, *http.Request) template.HTML { return "" },
 		protect: func(h http.Handler) http.Handler { return h },
 	}
+	s.probes.Check("database", st.db.PingContext) // not the instance's: the reports already made still open
 	return s, nil
 }
 
@@ -75,10 +80,8 @@ func parseTemplates() (*template.Template, error) {
 
 func (s *server) routes() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		fmt.Fprintln(w, "ok")
-	})
+	s.probes.Register(mux)                      // /livez and /readyz
+	mux.Handle("GET /healthz", s.probes.Live()) // the old name, for the container healthcheck
 	mux.HandleFunc("GET /robots.txt", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		fmt.Fprint(w, "User-agent: *\nDisallow: /\n")
@@ -139,7 +142,7 @@ func recoverPanics(next http.Handler) http.Handler {
 				if v == http.ErrAbortHandler {
 					panic(v)
 				}
-				log.Printf("panic: %s %s: %v\n%s", r.Method, r.URL.Path, v, debug.Stack())
+				slog.Error("panic", "method", r.Method, "path", r.URL.Path, "panic", fmt.Sprint(v), "stack", string(debug.Stack()))
 				http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 			}
 		}()

@@ -112,6 +112,7 @@ you delete it. Cookies: the session, the sign-in state, CSRF and the language. N
 | `ANO_DB_PASSWORD` | — | (required) |
 | `ANO_DATA` | `/data` | where `ano.db` lives |
 | `ANO_LISTEN` | `:8080` | address to listen on; the healthcheck follows it |
+| `ANO_METRICS_LISTEN` | off | where `/metrics` (Prometheus) listens, like `:9090`; a port of its own, with no sign-in: never publish it |
 | `ANO_LANG` | `en` | language when the browser asks for neither pt nor en |
 | `ANO_FAMILY` | `bolha` | the look: `bolha` (yellow) or `gcn` (red) |
 

@@ -20,7 +20,8 @@ user are required). The database tests need PostgreSQL: see the comment at the t
 
 | File | What it holds |
 |---|---|
-| `main.go` | config from env (ANO_*: instance, sign-in, database, data dir), `-healthcheck`, the HTTP server with its timeouts, graceful shutdown |
+| `main.go` | config from env (ANO_*: instance, sign-in, database, data dir), `-healthcheck`, the HTTP server with its timeouts, JSON logs and the stop (goweb `logkit`, `probe`) |
+| `ops.go`, `ops_test.go` | `/metrics`, `/livez`, `/readyz` (goweb decisions 0018, 0020): `/metrics` only on the ANO_METRICS_LISTEN listener, never on the app's port |
 | `server.go` | routes, sign-in wiring (goweb auth, decision 0004), security headers, panic recovery, page rendering, error pages |
 | `pages.go` | the home page, the report page, POST /generate (once a day per year) and POST /forget; number, month and date formatting; the share text |
 | `report.go` | the report and its queries on the instance's PostgreSQL (read-only user, decisions 0002 and 0003); the year in São Paulo |
