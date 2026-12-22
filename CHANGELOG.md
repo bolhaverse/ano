@@ -3,6 +3,11 @@
 All notable changes to ano. Versions follow [SemVer](https://semver.org/); images are
 published as `registry.gutocarvalho.net/images/ano:<version>-<build>`.
 
+## 0.9.1 — 2026-12-22
+
+- Signing out now ends the session on the server too: a copied cookie stops working.
+- The shared sign-in module and the libraries are current (goweb 0.35.0), with their security fixes. Go 1.27.
+
 ## 0.9.0 — 2026-12-10
 
 - The card leads with followers gained, new follows, likes and boosts. Posts become a line

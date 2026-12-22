@@ -23,7 +23,7 @@ import (
 	_ "time/tzdata" // the year is São Paulo's, whatever the image carries
 	"unicode"
 
-	"gitlab.gutocarvalho.net/open/gcn/goweb/auth"
+	"gitlab.gutocarvalho.net/open/base/goweb/auth"
 )
 
 //go:embed templates/*.html

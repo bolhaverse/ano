@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"gitlab.gutocarvalho.net/open/gcn/goweb/sqlitekit"
+	"gitlab.gutocarvalho.net/open/base/goweb/sqlitekit"
 )
 
 // The reports people asked for, one per account and year, so the page opens without

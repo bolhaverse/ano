@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
+	"gitlab.gutocarvalho.net/open/base/goweb/auth"
 	"gitlab.gutocarvalho.net/open/bolha/ano/internal/relnotes"
-	"gitlab.gutocarvalho.net/open/gcn/goweb/auth"
 )
 
 type server struct {
