@@ -3,6 +3,13 @@
 All notable changes to ano. Versions follow [SemVer](https://semver.org/); images are
 published as `registry.gutocarvalho.net/images/ano:<version>-<build>`.
 
+## 0.11.0 — 2026-12-23
+
+- What ano keeps can live in a PostgreSQL of its own (`ANO_STORE_HOST` and the other `ANO_STORE_*`), so more than one copy of the app can run and an update or a machine that stops no longer takes the site down. Without them it stays on SQLite, as before.
+- On the first start with PostgreSQL the reports, the public pages and the day's counts are copied from the SQLite file and compared row by row. The file is not changed.
+- A card waiting for your authorization now survives a restart. It is kept encrypted for 10 minutes at most, with a key the database never has.
+- With PostgreSQL, signing out holds on every copy of the app at once.
+
 ## 0.10.0 — 2026-12-22
 
 - `/livez` and `/readyz`, for Kubernetes: the first says the process answers, the second that it can take requests (its database answers and it is not stopping). `/healthz` stays as it was.

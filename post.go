@@ -25,19 +25,19 @@ import (
 // (decision 0004), so posting asks for one of its own, only when the person clicks: a
 // second app on the instance with the scopes profile, write:media and write:statuses.
 //
-//  1. POST /card/post: the browser sends the card it drew (PNG). The server keeps it in
-//     memory for a few minutes with the post's text and description, made here from the
+//  1. POST /card/post: the browser sends the card it drew (PNG). The server keeps it,
+//     encrypted (pending.go), for a few minutes with the post's text and description, made here from the
 //     stored report, never from the browser, and sends the browser to the instance.
 //  2. GET /card/callback: the instance sends the person back with a code. The pending post
 //     is taken out (it can be used once), the code becomes a token, the token's account
 //     must be the signed-in one, the image goes up with its description, the post goes out
-//     and the token is revoked. Nothing of it is written anywhere.
+//     and the token is revoked. The token is never written anywhere.
 
 const (
 	postScopes  = "profile write:media write:statuses"
 	pendingTTL  = 10 * time.Minute
 	maxCard     = 3 << 20  // the card's PNG is 2400×1350; a few hundred KB in practice
-	maxPending  = 24 << 20 // bytes of cards waiting at once: the pod has 128 MiB
+	maxPending  = 24 << 20 // bytes of cards waiting at once, all replicas together
 	cardW       = 1200 * 2
 	cardH       = 675 * 2
 	maxAltChars = 1500 // Mastodon's default limit for a description
@@ -69,15 +69,6 @@ func randomString(n int) string {
 func (s *server) canPost() bool { return s.cfg.postClientID != "" && s.cfg.postClientSecret != "" }
 
 func (s *server) postCallback() string { return s.cfg.baseURL + "/card/callback" }
-
-// takePending removes and returns the pending post of a state, if it is still good.
-func (s *server) takePending(state string) (pendingPost, bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	p, ok := s.pending[state]
-	delete(s.pending, state)
-	return p, ok && s.now().Before(p.expires)
-}
 
 // handleCardPost keeps the card and sends the browser to the instance to authorize.
 func (s *server) handleCardPost(w http.ResponseWriter, r *http.Request) {
@@ -126,20 +117,12 @@ func (s *server) handleCardPost(w http.ResponseWriter, r *http.Request) {
 		lang: lang, visibility: vis, verifier: randomString(32), idem: randomString(16), expires: s.now().Add(pendingTTL)}
 	state := randomString(32)
 
-	s.mu.Lock()
-	held := 0
-	for k, v := range s.pending { // expired ones, and an earlier click of the same person
-		if !s.now().Before(v.expires) || v.user == p.user {
-			delete(s.pending, k)
-			continue
-		}
-		held += len(v.image)
+	full, err := s.keepPending(state, p)
+	if err != nil {
+		log.Printf("keeping the card of %d: %v", a.ID, err)
+		s.renderError(w, r, http.StatusInternalServerError)
+		return
 	}
-	full := held+len(img) > maxPending
-	if !full {
-		s.pending[state] = p
-	}
-	s.mu.Unlock()
 	if full {
 		s.renderError(w, r, http.StatusTooManyRequests)
 		return

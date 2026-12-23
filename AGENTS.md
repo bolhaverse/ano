@@ -28,7 +28,9 @@ user are required). The database tests need PostgreSQL: see the comment at the t
 | `card.go`, `assets/ano-card.js` | the share card: its data and alt text (Go), drawn on a canvas in the browser, downloaded or shared with the Web Share API |
 | `public.go` | the public page `/@username` and its on/off switch (decision 0005) |
 | `post.go` | posting the card on the instance: its own OAuth app, a token used once and revoked (decision 0006) |
-| `store.go` | the reports people asked for, in SQLite (`ANO_DATA/ano.db`) |
+| `store.go` | the reports people asked for and the build lock; SQLite (`ANO_DATA/ano.db`) or PostgreSQL, the same statements (`s.q`) |
+| `pending.go` | the card waiting for the instance's authorization, encrypted in the store |
+| `postgres.go`, `postgres_test.go` | `ANO_STORE_*`, the PostgreSQL schema, the one-time import ([0007](docs/decisions/0007-store-in-postgresql.md)). Tests need `GOWEB_TEST_POSTGRES` (a server they may create databases on); `GOWEB_TEST_BACKEND=postgres` runs the store's tests there too |
 | `app_test.go` | the pages and the flow with a fake database |
 | `db_test.go`, `testdata/mastodon.sql` | the queries on PostgreSQL as the `ano` user: totals, privacy rules, grants |
 | `docs/database.sql` | the read-only database user and its grants (run again on upgrade) |

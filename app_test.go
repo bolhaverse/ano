@@ -8,11 +8,14 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"gitlab.gutocarvalho.net/open/base/goweb/pgkit/pgtest"
 )
 
 // setRequired fills the settings loadConfig insists on, so a test can vary the others.
@@ -81,18 +84,39 @@ func testApp(t *testing.T, family string) (*httptest.Server, *fakeSource) {
 	return testAppWith(t, family, nil)
 }
 
+// testStore: a fresh store for one test, on SQLite or, with GOWEB_TEST_BACKEND=postgres (CI
+// runs both), on a throwaway PostgreSQL database.
+func testStore(t *testing.T) *store {
+	t.Helper()
+	file := filepath.Join(t.TempDir(), "ano.db")
+	var st *store
+	var err error
+	if os.Getenv(pgtest.BackendEnv) == "postgres" {
+		st, err = openPostgres(pgtest.DSN(t), file)
+	} else {
+		st, err = openStore(file)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	return st
+}
+
 // testAppWith: testApp with settings changed by mod.
 func testAppWith(t *testing.T, family string, mod func(*config)) (*httptest.Server, *fakeSource) {
+	t.Helper()
+	ts, src, _ := testAppOn(t, testStore(t), family, mod)
+	return ts, src
+}
+
+// testAppOn: testAppWith on a given store, so a test can put two replicas on one.
+func testAppOn(t *testing.T, st *store, family string, mod func(*config)) (*httptest.Server, *fakeSource, *server) {
 	t.Helper()
 	tmpl, err := parseTemplates()
 	if err != nil {
 		t.Fatal(err)
 	}
-	st, err := openStore(filepath.Join(t.TempDir(), "ano.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { st.Close() })
 	src := &fakeSource{accounts: map[string]account{
 		"guto":  {ID: 42, Username: "guto", Created: time.Date(2023, 5, 1, 0, 0, 0, 0, time.UTC)},
 		"other": {ID: 43, Username: "other", Created: time.Date(2025, 5, 1, 0, 0, 0, 0, time.UTC)},
@@ -112,7 +136,7 @@ func testAppWith(t *testing.T, family string, mod func(*config)) (*httptest.Serv
 	s.now = func() time.Time { return testNow }
 	ts := httptest.NewServer(s.routes())
 	t.Cleanup(ts.Close)
-	return ts, src
+	return ts, src, s
 }
 
 var testNow = time.Date(2026, 12, 9, 15, 0, 0, 0, time.UTC)

@@ -86,7 +86,7 @@ browser ──HTTPS──▶ reverse proxy ──▶ ano ──OAuth──▶ Ma
                                      └──▶ /data/ano.db (SQLite)
 ```
 
-**Where data lives.** `ANO_DATA/ano.db`: one row per account and year with the report (numbers,
+**Where data lives.** `ANO_DATA/ano.db`, or a PostgreSQL of its own (`ANO_STORE_HOST`): one row per account and year with the report (numbers,
 the start of your featured posts, the names of the two accounts that interacted most), until
 you delete it. Cookies: the session, the sign-in state, CSRF and the language. Nothing else.
 
@@ -111,6 +111,7 @@ you delete it. Cookies: the session, the sign-in state, CSRF and the language. N
 | `ANO_IGNORE` | — | local usernames never shown as "interacted most", comma-separated: service accounts not marked as bots |
 | `ANO_DB_PASSWORD` | — | (required) |
 | `ANO_DATA` | `/data` | where `ano.db` lives |
+| `ANO_STORE_HOST` | SQLite | ano's own PostgreSQL, in place of `ano.db` (`_PORT` 5432, `_NAME` and `_USER` ano, `_PASSWORD`, `_SSLMODE` prefer, `_SSLROOTCERT`). Needed for more than one replica; the first start copies `ano.db` ([0007](docs/decisions/0007-store-in-postgresql.md)) |
 | `ANO_LISTEN` | `:8080` | address to listen on; the healthcheck follows it |
 | `ANO_METRICS_LISTEN` | off | where `/metrics` (Prometheus) listens, like `:9090`; a port of its own, with no sign-in: never publish it |
 | `ANO_LANG` | `en` | language when the browser asks for neither pt nor en |

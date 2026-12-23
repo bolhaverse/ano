@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"gitlab.gutocarvalho.net/open/base/goweb/auth"
+	"gitlab.gutocarvalho.net/open/base/goweb/auth/authdb"
 	"gitlab.gutocarvalho.net/open/base/goweb/probe"
 	"gitlab.gutocarvalho.net/open/bolha/ano/internal/relnotes"
 )
@@ -26,8 +27,6 @@ type server struct {
 
 	mu       sync.Mutex
 	accounts map[string]cachedAccount // looked-up accounts, by lowercase username
-	building map[[2]int64]bool        // account id and year of the reports being made now
-	pending  map[string]pendingPost   // cards waiting for the instance's authorization, by OAuth state (post.go)
 	http     *http.Client             // calls to the instance when posting the card
 	auth     *auth.Auth               // nil only in tests, which set user and csrf themselves
 	now      func() time.Time
@@ -39,16 +38,21 @@ type server struct {
 	protect func(http.Handler) http.Handler
 
 	probes *probe.Probes // /livez, /readyz and the stop
+	authDB *auth.DB      // the sessions that ended, with PostgreSQL; else nil
 }
 
 func newServer(cfg config, tmpl *template.Template, src source, st *store) (*server, error) {
-	s := &server{probes: probe.New(), cfg: cfg, tmpl: tmpl, src: src, st: st, now: time.Now, accounts: map[string]cachedAccount{}, building: map[[2]int64]bool{},
-		pending: map[string]pendingPost{}, http: &http.Client{Timeout: 15 * time.Second},
+	s := &server{probes: probe.New(), cfg: cfg, tmpl: tmpl, src: src, st: st, now: time.Now, accounts: map[string]cachedAccount{},
+		http:    &http.Client{Timeout: 15 * time.Second},
 		user:    func(*http.Request) (string, bool) { return "", false },
 		csrf:    func(http.ResponseWriter, *http.Request) template.HTML { return "" },
 		protect: func(h http.Handler) http.Handler { return h },
 	}
-	s.probes.Check("database", st.db.PingContext) // not the instance's: the reports already made still open
+	// Not the instance's: the reports already made still open. And only SQLite: PostgreSQL is shared,
+	// so if it stops every replica would leave at once, and nobody would see ano's own error page.
+	if cfg.storeURL == "" {
+		s.probes.Check("database", st.db.PingContext)
+	}
 	return s, nil
 }
 
@@ -59,6 +63,13 @@ func (s *server) withAuth(ac auth.Config) error {
 	ac.OnError = func(w http.ResponseWriter, r *http.Request, status int, _ string) { s.renderError(w, r, status) }
 	ac.OnEvent = func(_ *http.Request, e auth.Event) {
 		log.Printf("auth %s %s:%s %s", e.Kind, e.Source, e.Account, e.Detail) // never tokens
+	}
+	if s.cfg.storeURL != "" { // signing out at one replica ends the session at the others
+		d, err := authdb.Setup(s.cfg.storeURL, &ac, nil)
+		if err != nil {
+			return err
+		}
+		s.authDB = d
 	}
 	a, err := auth.New(ac)
 	if err != nil {

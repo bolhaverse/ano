@@ -53,6 +53,8 @@ type config struct {
 	postClientID     string
 	postClientSecret string
 
+	storeURL string // ano's own PostgreSQL, from ANO_STORE_*; empty: SQLite in dataDir
+
 	db dbConfig // the instance's PostgreSQL, read with a read-only user (docs/database.sql)
 
 	metrics metrics.Config // the /metrics listener; off when empty
@@ -139,7 +141,9 @@ func loadConfig() (config, error) {
 	if c.db.password == "" {
 		return c, errors.New("ANO_DB_PASSWORD is required (the read-only user of docs/database.sql)")
 	}
-	return c, nil
+	var err error
+	c.storeURL, err = storeURL()
+	return c, err
 }
 
 // authConfig: sign in with the instance. Everyone with an account there may sign in
@@ -211,9 +215,15 @@ func main() {
 		logkit.Fatal(err)
 	}
 	defer src.Close()
-	st, err := openStore(filepath.Join(cfg.dataDir, "ano.db"))
+	file := filepath.Join(cfg.dataDir, "ano.db")
+	var st *store
+	if cfg.storeURL != "" {
+		st, err = openPostgres(cfg.storeURL, file)
+	} else if st, err = openStore(file); err != nil {
+		err = fmt.Errorf("reports file in ANO_DATA=%s: %w", cfg.dataDir, err)
+	}
 	if err != nil {
-		logkit.Fatal(fmt.Errorf("reports file in ANO_DATA=%s: %w", cfg.dataDir, err))
+		logkit.Fatal(err)
 	}
 	defer st.Close()
 	s, err := newServer(cfg, tmpl, src, st)
@@ -223,6 +233,7 @@ func main() {
 	if err := s.withAuth(cfg.authConfig()); err != nil {
 		logkit.Fatal(err)
 	}
+	go s.dropExpired(ctx)
 	m := s.newMetrics()
 	srv := &http.Server{
 		Addr:              cfg.listen,

@@ -1,6 +1,6 @@
 # 0006. Post the card with a token used once
 
-- Status: Accepted
+- Status: Accepted. Where the waiting card is kept: see 0007
 - Date: 2026-12-10
 
 ## Context
