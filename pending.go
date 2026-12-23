@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"crypto/aes"
 	"crypto/cipher"
@@ -9,8 +8,8 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"database/sql"
-	"encoding/gob"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"log"
 	"time"
@@ -21,7 +20,7 @@ import (
 // from ANO_SECRET and the OAuth state. The state is only in the person's own round trip, so
 // neither the database nor a backup of it can show a card, or whose it is.
 
-// stored is pendingPost as gob wants it.
+// stored is pendingPost as JSON wants it.
 type stored struct {
 	User       string
 	Year       int
@@ -59,8 +58,8 @@ func (s *server) pendingAEAD(state string) (cipher.AEAD, error) {
 // keepPending stores p under state, in place of an earlier click of the same person. full is
 // true when the cards waiting already take maxPending.
 func (s *server) keepPending(state string, p pendingPost) (full bool, err error) {
-	var b bytes.Buffer
-	if err := gob.NewEncoder(&b).Encode(stored{p.user, p.year, p.image, p.text, p.alt, p.lang, p.visibility, p.verifier, p.idem}); err != nil {
+	b, err := json.Marshal(stored{p.user, p.year, p.image, p.text, p.alt, p.lang, p.visibility, p.verifier, p.idem})
+	if err != nil {
 		return false, err
 	}
 	aead, err := s.pendingAEAD(state)
@@ -68,7 +67,7 @@ func (s *server) keepPending(state string, p pendingPost) (full bool, err error)
 		return false, err
 	}
 	id, who := stateID(state), s.whoID(p.user)
-	data := aead.Seal(nil, nil, b.Bytes(), []byte(id))
+	data := aead.Seal(nil, nil, b, []byte(id))
 	tx, err := s.st.db.Begin()
 	if err != nil {
 		return false, err
@@ -116,7 +115,7 @@ func (s *server) takePending(state string) (pendingPost, bool) {
 		return pendingPost{}, false
 	}
 	var p stored
-	if err := gob.NewDecoder(bytes.NewReader(plain)).Decode(&p); err != nil {
+	if err := json.Unmarshal(plain, &p); err != nil {
 		log.Printf("card waiting: %v", err)
 		return pendingPost{}, false
 	}
